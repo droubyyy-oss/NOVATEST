@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/nav_home" android:icon="@android:drawable/ic_menu_view" android:title="@string/home" />
+    <item android:id="@+id/nav_live" android:icon="@android:drawable/ic_menu_slideshow" android:title="@string/live" />
+    <item android:id="@+id/nav_movies" android:icon="@android:drawable/ic_menu_gallery" android:title="@string/movies" />
+    <item android:id="@+id/nav_series" android:icon="@android:drawable/ic_menu_sort_by_size" android:title="@string/series" />
+    <item android:id="@+id/nav_settings" android:icon="@android:drawable/ic_menu_manage" android:title="@string/settings" />
+</menu>
