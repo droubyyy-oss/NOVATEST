@@ -1,4 +1,4 @@
-﻿package com.novatv.app.ui
+package com.novatv.app.ui
 
 import android.net.Uri
 import android.os.Bundle

@@ -1,4 +1,4 @@
-﻿package com.novatv.app.util
+package com.novatv.app.util
 
 import android.app.UiModeManager
 import android.content.Context

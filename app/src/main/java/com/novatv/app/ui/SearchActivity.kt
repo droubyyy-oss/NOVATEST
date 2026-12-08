@@ -1,18 +1,23 @@
-﻿package com.novatv.app.ui
+package com.novatv.app.ui
 
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.addTextChangedListener
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.novatv.app.data.MockData
+import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivitySearchBinding
 import com.novatv.app.ui.mobile.MediaListAdapter
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class SearchActivity : AppCompatActivity() {
     private lateinit var binding: ActivitySearchBinding
     private lateinit var adapter: MediaListAdapter
+    private var searchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,17 +34,25 @@ class SearchActivity : AppCompatActivity() {
 
         binding.btnBackSearch.setOnClickListener { finish() }
         binding.searchInput.addTextChangedListener { text ->
-            val q = text?.toString().orEmpty()
-            val results = MockData.search(q)
-            adapter.update(results)
-            binding.searchEmpty.visibility = if (q.isBlank()) View.VISIBLE else View.GONE
-            if (q.isNotBlank() && results.isEmpty()) {
+            val q = text?.toString().orEmpty().trim()
+            searchJob?.cancel()
+            if (q.isBlank()) {
+                adapter.update(emptyList())
                 binding.searchEmpty.visibility = View.VISIBLE
-                binding.searchEmpty.text = "لا توجد نتائج لـ \"$q\""
-            } else if (q.isBlank()) {
-                binding.searchEmpty.text = "اكتب للبحث في الأفلام والمسلسلات والقنوات (بيانات تجريبية)"
+                binding.searchEmpty.text = "???? ?? Shoffree ? Akwam"
+                return@addTextChangedListener
+            }
+            binding.searchEmpty.visibility = View.VISIBLE
+            binding.searchEmpty.text = "???? ?????..."
+            searchJob = lifecycleScope.launch {
+                delay(450)
+                val results = runCatching { Repo.search(q) }.getOrDefault(emptyList())
+                adapter.update(results)
+                binding.searchEmpty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
+                if (results.isEmpty()) binding.searchEmpty.text = "?? ???? ????? ?? \"\""
             }
         }
+        binding.searchEmpty.text = "???? ?? Shoffree ? Akwam"
         binding.searchInput.requestFocus()
     }
 }

@@ -1,12 +1,15 @@
-﻿package com.novatv.app.ui.mobile
+package com.novatv.app.ui.mobile
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
@@ -16,40 +19,55 @@ import com.novatv.app.data.ContentType
 import com.novatv.app.data.HomeSection
 import com.novatv.app.data.MediaItem
 import com.novatv.app.data.MockData
+import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivityMainMobileBinding
 import com.novatv.app.ui.DetailsActivity
 import com.novatv.app.ui.SearchActivity
 import com.novatv.app.ui.SettingsActivity
+import kotlinx.coroutines.launch
 
 class MainMobileActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainMobileBinding
     private var selectedCategory = "all"
+    private var loadedSections: List<HomeSection> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainMobileBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupHero()
+        setupHero(MockData.featured)
         setupChips()
-        setupSections(MockData.homeSections())
+        setupSections(emptyList(), loading = true)
         setupBottomNav()
 
         binding.btnSearchTop.setOnClickListener {
             startActivity(Intent(this, SearchActivity::class.java))
         }
+
+        loadContent()
     }
 
-    private fun setupHero() {
-        val items = MockData.featured
+    private fun loadContent() {
+        lifecycleScope.launch {
+            val sections = Repo.homeSections()
+            loadedSections = sections
+            val featured = sections.flatMap { it.items }.filter { it.imageUrl.isNotBlank() }.take(5)
+            if (featured.isNotEmpty()) setupHero(featured)
+            setupSections(sections)
+            if (sections.all { it.items.isEmpty() }) {
+                Toast.makeText(this@MainMobileActivity, "???? ????? ??????? ??????. ???? ??????.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun setupHero(items: List<MediaItem>) {
         binding.heroPager.adapter = HeroAdapter(items) { openDetails(it) }
         binding.heroPager.offscreenPageLimit = 2
         renderDots(items.size, 0)
         binding.heroPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageSelected(position: Int) {
-                renderDots(items.size, position)
-            }
+            override fun onPageSelected(position: Int) { renderDots(items.size, position) }
         })
     }
 
@@ -57,7 +75,7 @@ class MainMobileActivity : AppCompatActivity() {
         binding.dotsContainer.removeAllViews()
         repeat(count) { i ->
             val dot = TextView(this).apply {
-                text = "●"
+                text = "?"
                 textSize = if (i == selected) 10f else 8f
                 setTextColor(ContextCompat.getColor(context, if (i == selected) R.color.accent else R.color.text_muted))
                 setPadding(8, 0, 8, 0)
@@ -70,7 +88,7 @@ class MainMobileActivity : AppCompatActivity() {
         binding.chipsRow.removeAllViews()
         MockData.categories.forEach { cat ->
             val chip = TextView(this).apply {
-                text = "${cat.icon}  ${cat.name}"
+                text = "  "
                 setPadding(40, 22, 40, 22)
                 textSize = 14f
                 setTextColor(ContextCompat.getColor(context, R.color.white))
@@ -92,18 +110,35 @@ class MainMobileActivity : AppCompatActivity() {
             v.isSelected = (MockData.categories.getOrNull(i)?.id == cat.id)
         }
         val sections = when (cat.id) {
-            "live" -> listOf(HomeSection("القنوات المباشرة", MockData.byType(ContentType.LIVE)))
-            "movies" -> listOf(HomeSection("الأفلام", MockData.byType(ContentType.MOVIE)))
-            "series" -> listOf(HomeSection("المسلسلات", MockData.byType(ContentType.SERIES)))
-            "sports" -> listOf(HomeSection("الرياضة", MockData.byType(ContentType.SPORT)))
-            "kids" -> listOf(HomeSection("أطفال", MockData.byType(ContentType.KIDS)))
-            else -> MockData.homeSections()
-        }
-        setupSections(sections)
+            "movies" -> loadedSections.filter { it.title.contains("????") || it.title.contains("????") }
+            "series" -> loadedSections.filter { it.title.contains("?????") }
+            else -> loadedSections
+        }.ifEmpty { loadedSections }
+        setupSections(if (cat.id == "all") loadedSections else sections)
     }
 
-    private fun setupSections(sections: List<HomeSection>) {
+    private fun setupSections(sections: List<HomeSection>, loading: Boolean = false) {
         binding.sectionsContainer.removeAllViews()
+        if (loading) {
+            val tv = TextView(this).apply {
+                text = "???? ????? ??????? ?? ???????..."
+                setTextColor(ContextCompat.getColor(context, R.color.text_muted))
+                textSize = 16f
+                setPadding(24, 40, 24, 24)
+            }
+            binding.sectionsContainer.addView(tv)
+            return
+        }
+        if (sections.isEmpty()) {
+            val tv = TextView(this).apply {
+                text = "?? ???? ????? ????? ??????"
+                setTextColor(ContextCompat.getColor(context, R.color.text_muted))
+                textSize = 16f
+                setPadding(24, 40, 24, 24)
+            }
+            binding.sectionsContainer.addView(tv)
+            return
+        }
         sections.forEach { section ->
             val sectionView = layoutInflater.inflate(R.layout.section_row, binding.sectionsContainer, false)
             val title = sectionView.findViewById<TextView>(R.id.sectionTitle)

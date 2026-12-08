@@ -1,4 +1,4 @@
-﻿package com.novatv.app.data
+package com.novatv.app.data
 
 object MockData {
 

@@ -1,4 +1,4 @@
-﻿package com.novatv.app
+package com.novatv.app
 
 import android.app.Application
 

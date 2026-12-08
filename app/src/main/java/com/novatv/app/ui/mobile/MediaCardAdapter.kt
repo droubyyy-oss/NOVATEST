@@ -1,4 +1,4 @@
-﻿package com.novatv.app.ui.mobile
+package com.novatv.app.ui.mobile
 
 import android.view.LayoutInflater
 import android.view.View

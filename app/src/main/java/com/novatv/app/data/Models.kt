@@ -1,4 +1,4 @@
-﻿package com.novatv.app.data
+package com.novatv.app.data
 
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
@@ -19,7 +19,9 @@ data class MediaItem(
     val year: String,
     val duration: String,
     val streamUrl: String = "",
-    val featured: Boolean = false
+    val featured: Boolean = false,
+    val pageUrl: String = "",
+    val source: String = ""
 ) : Parcelable
 
 data class Category(
