@@ -1,4 +1,4 @@
-﻿<resources xmlns:tools="http://schemas.android.com/tools">
+<resources xmlns:tools="http://schemas.android.com/tools">
     <color name="bg">#0B0F1A</color>
     <color name="bg_soft">#12182A</color>
     <color name="bg_card">#1A2238</color>
