@@ -16,7 +16,7 @@ object Repo {
         for (p in providers) {
             runCatching { out.addAll(p.getHomeSections()) }
         }
-        return out.ifEmpty { listOf(HomeSection("?? ???? ????? ??????", emptyList())) }
+        return out
     }
 
     suspend fun search(query: String): List<MediaItem> {

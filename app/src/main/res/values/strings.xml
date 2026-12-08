@@ -28,7 +28,7 @@
     <string name="about">حول التطبيق</string>
     <string name="about_desc">NovaTV تطبيق ترفيهي متكامل لمشاهدة القنوات والأفلام والمسلسلات. واجهة جاهزة ويمكن ربط مصادر المحتوى لاحقاً.</string>
     <string name="content_source">مصدر المحتوى</string>
-    <string name="content_source_desc">لم يتم ربط مصدر المحتوى بعد (جاهز للربط لاحقاً)</string>
+    <string name="content_source_desc">المصادر الحالية: Shoffree و Akwam (تجربة أولية). يمكن تغييرها أو إضافة مصادر لاحقاً.</string>
     <string name="quality">الجودة</string>
     <string name="language">اللغة</string>
     <string name="arabic">العربية</string>

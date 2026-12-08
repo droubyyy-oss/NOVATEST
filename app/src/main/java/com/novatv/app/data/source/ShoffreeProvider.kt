@@ -14,33 +14,37 @@ class ShoffreeProvider : ContentProvider {
     override val name = "Shoffree"
     override val mainUrl = "https://shoffree.cc"
     private val key = "LlyopEA5QYg1xmZ4"
+    private val bases = listOf("https://shoffree.cc", "https://www.shoffree.cc")
 
     override suspend fun getHomeSections(): List<HomeSection> = withContext(Dispatchers.IO) {
         val sections = mutableListOf<HomeSection>()
-        runCatching {
-            val recent = parseCards(Http.getDoc("/recent")).take(12)
-            if (recent.isNotEmpty()) sections.add(HomeSection("Shoffree - ??????", recent))
-        }
-        runCatching {
-            val movies = parseCards(Http.getDoc("/movies")).take(12)
-            if (movies.isNotEmpty()) sections.add(HomeSection("Shoffree - ?????", movies))
-        }
-        runCatching {
-            val series = parseCards(Http.getDoc("/series")).take(12)
-            if (series.isNotEmpty()) sections.add(HomeSection("Shoffree - ???????", series))
+        for (base in bases) {
+            val recent = runCatching { parseCards(Http.getDoc("/recent", referer = base), base) }.getOrDefault(emptyList())
+            val movies = runCatching { parseCards(Http.getDoc("/movies", referer = base), base) }.getOrDefault(emptyList())
+            val series = runCatching { parseCards(Http.getDoc("/series", referer = base), base) }.getOrDefault(emptyList())
+            if (recent.isNotEmpty() || movies.isNotEmpty() || series.isNotEmpty()) {
+                if (recent.isNotEmpty()) sections.add(HomeSection("Shoffree - \u0627\u0644\u0623\u062d\u062f\u062b", recent.take(12)))
+                if (movies.isNotEmpty()) sections.add(HomeSection("Shoffree - \u0623\u0641\u0644\u0627\u0645", movies.take(12)))
+                if (series.isNotEmpty()) sections.add(HomeSection("Shoffree - \u0645\u0633\u0644\u0633\u0644\u0627\u062a", series.take(12)))
+                return@withContext sections
+            }
         }
         sections
     }
 
     override suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val doc = Http.getDoc("/search?query=", referer = mainUrl)
-        parseCards(doc).take(30)
+        for (base in bases) {
+            val doc = runCatching { Http.getDoc("/search?query=", referer = base) }.getOrNull() ?: continue
+            val items = parseCards(doc, base)
+            if (items.isNotEmpty()) return@withContext items.take(30)
+        }
+        emptyList()
     }
 
     override suspend fun loadDetails(item: MediaItem): MediaItem = withContext(Dispatchers.IO) {
         val url = item.pageUrl.ifBlank { return@withContext item }
-        val doc = Http.getDoc(url, referer = mainUrl)
+        val doc = runCatching { Http.getDoc(url, referer = mainUrl) }.getOrDefault(Jsoup.parse(""))
         val title = doc.selectFirst("h1")?.text()?.trim()?.takeIf { it.isNotBlank() } ?: item.title
         val poster = doc.selectFirst("meta[property=og:image]")?.attr("content")
             ?.ifBlank { doc.selectFirst(".poster img, img.poster, .image img, img[data-src]")?.attr("data-src")?.ifBlank { doc.selectFirst("img[data-src]")?.attr("src") } }
@@ -49,7 +53,6 @@ class ShoffreeProvider : ContentProvider {
             ?.let { if (it.tagName() == "meta") it.attr("content") else it.text() }
             ?.trim()?.takeIf { it.isNotBlank() } ?: item.description
 
-        // Try to find watch link / first episode
         val watchLink = doc.selectFirst("a[href*='/watch/']")?.attr("href")?.let { Http.fixUrl(it, mainUrl) }
         val episodeLinks = doc.select("a[href*='/watch/']").mapNotNull { a ->
             val href = a.attr("href").orEmpty()
@@ -60,7 +63,7 @@ class ShoffreeProvider : ContentProvider {
         }.distinctBy { it.second }
 
         val chosenWatch = watchLink ?: episodeLinks.firstOrNull()?.second ?: item.streamUrl
-        val note = if (episodeLinks.size > 1) "\n\n???????/??????? ???????:  (???? ????? ????? ??????)." else ""
+        val note = if (episodeLinks.size > 1) "\n\n\u0639\u062f\u062f \u0627\u0644\u062d\u0644\u0642\u0627\u062a/\u0627\u0644\u0631\u0648\u0627\u0628\u0637 \u0627\u0644\u0645\u0643\u062a\u0634\u0641\u0629:  (\u0633\u064a\u062a\u0645 \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0623\u0648\u0644 \u062d\u0627\u0644\u064a\u0627\u064b)." else ""
         item.copy(
             title = title,
             imageUrl = poster,
@@ -82,7 +85,6 @@ class ShoffreeProvider : ContentProvider {
             else -> page
         }
 
-        // 1) Try direct streem decryption flow
         runCatching {
             val watchHtml = Http.get(watchUrl, referer = mainUrl)
             val watchDoc = Jsoup.parse(watchHtml, watchUrl)
@@ -101,9 +103,7 @@ class ShoffreeProvider : ContentProvider {
                         headers = mapOf("X-Requested-With" to "XMLHttpRequest")
                     )
                     val iframeMatch = Regex("""(?:src=[\"']|src=\\?[\"'])(https?://[^\"'\\\\]*streem/watch/[^\"'\\\\]*)""").find(postText)
-                    if (iframeMatch != null) {
-                        streemUrl = iframeMatch.groupValues[1].replace("\\/", "/")
-                    }
+                    if (iframeMatch != null) streemUrl = iframeMatch.groupValues[1].replace("\\/", "/")
                 }
             }
             if (streemUrl == null) {
@@ -121,7 +121,6 @@ class ShoffreeProvider : ContentProvider {
             }
         }
 
-        // 2) Fallback: look for direct media links in watch page
         runCatching {
             val doc = Http.getDoc(watchUrl, referer = mainUrl)
             val iframe = doc.selectFirst("iframe[src]")?.attr("src")
@@ -138,14 +137,14 @@ class ShoffreeProvider : ContentProvider {
         ""
     }
 
-    private fun parseCards(doc: Document): List<MediaItem> {
+    private fun parseCards(doc: Document, base: String): List<MediaItem> {
         val out = mutableListOf<MediaItem>()
         val anchors = doc.select("a[href*='/movie/'], a[href*='/serie/'], a[href*='/series/'], a[href*='/watch/']")
         for (a in anchors) {
             val href = a.attr("href").orEmpty()
             if (href.isBlank()) continue
-            val url = Http.fixUrl(href, mainUrl)
-            if (url == mainUrl || url == "/") continue
+            val url = Http.fixUrl(href, base)
+            if (url == base || url == "/" || url.endsWith("/movies") || url.endsWith("/series")) continue
             val title = a.attr("title").ifBlank { a.text() }.ifBlank {
                 a.selectFirst("img[alt]")?.attr("alt").orEmpty()
             }.trim()
@@ -153,19 +152,19 @@ class ShoffreeProvider : ContentProvider {
             val img = (a.selectFirst("img[data-src]")?.attr("data-src")
                 ?: a.selectFirst("img[data-lazy-src]")?.attr("data-lazy-src")
                 ?: a.selectFirst("img[src]")?.attr("src")
-                ?: "").let { if (it.isBlank()) "" else Http.fixUrl(it, mainUrl) }
+                ?: "").let { if (it.isBlank()) "" else Http.fixUrl(it, base) }
             val isSeries = url.contains("/serie") || url.contains("/series/")
             val type = if (isSeries) ContentType.SERIES else ContentType.MOVIE
-            val year = Regex("""(20\d{2})""").find(title)?.groupValues?.get(1) ?: ""
+            val year = Regex("(20\\d{2})").find(title)?.groupValues?.get(1) ?: ""
             val item = MediaItem(
                 id = url.hashCode(),
                 title = cleanTitle(title),
-                subtitle = if (isSeries) "????? ? Shoffree" else "???? ? Shoffree",
-                description = "????? ?? Shoffree (???? ??? ???????? ??? ?????).",
+                subtitle = if (isSeries) "\u0645\u0633\u0644\u0633\u0644 ? Shoffree" else "\u0641\u064a\u0644\u0645 ? Shoffree",
+                description = "\u0627\u0636\u063a\u0637 \u0644\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644.",
                 imageUrl = img,
                 backdropUrl = img,
                 type = type,
-                category = if (isSeries) "?????" else "????",
+                category = if (isSeries) "\u0645\u0633\u0644\u0633\u0644\u0627\u062a" else "\u0623\u0641\u0644\u0627\u0645",
                 rating = 0.0,
                 year = year,
                 duration = "",
@@ -175,7 +174,7 @@ class ShoffreeProvider : ContentProvider {
             )
             out.add(item)
         }
-        return out.distinctBy { it.pageUrl }.filter { it.imageUrl.isNotBlank() || it.title.length > 2 }
+        return out.distinctBy { it.pageUrl }.filter { it.title.length > 2 }
     }
 
     private fun cleanTitle(t: String): String = t.replace(Regex("""\s+"""), " ").trim()
@@ -204,11 +203,9 @@ class ShoffreeProvider : ContentProvider {
         val decodedHtml = decryptResponse(responseText) ?: return ""
         if (decodedHtml.isBlank()) return ""
 
-        // Try direct video links in decoded html
         val direct = Regex("""https?://[^\s"'<>\\]+\.(?:m3u8|mp4)[^\s"'<>\\]*""").find(decodedHtml)?.value
         if (!direct.isNullOrBlank()) return direct.replace("\\/", "/")
 
-        // Try sources API
         val keyMatch = Regex("""\bKEY\s*=\s*'([^']+)'""").find(decodedHtml)
             ?: Regex("""\bKEY\s*=\s*"([^"]+)"""").find(decodedHtml)
         val apiKey = keyMatch?.groupValues?.get(1)
@@ -222,15 +219,13 @@ class ShoffreeProvider : ContentProvider {
                 if (!m3u8.isNullOrBlank()) return m3u8.replace("\\/", "/")
                 val mp4 = Regex("""https?://[^\s"'<>\\]+\.mp4[^\s"'<>\\]*""").find(body)?.value
                 if (!mp4.isNullOrBlank()) return mp4.replace("\\/", "/")
-                // maybe JSON with url/file fields
-                val file = Regex(""""(?:file|url|src)"\s*:\s*"([^"]+)"""").find(body)?.groupValues?.get(1)
+                val file = Regex("\"(?:file|url|src)\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
                 if (!file.isNullOrBlank() && (file.contains(".m3u8") || file.contains(".mp4") || file.startsWith("http"))) {
                     return file.replace("\\/", "/")
                 }
             }
         }
 
-        // Follow iframes in decrypted html
         val iframe = Regex("""<iframe[^>]+src=["']([^"']+)["']""").find(decodedHtml)?.groupValues?.get(1)
         if (!iframe.isNullOrBlank()) {
             val full = Http.fixUrl(iframe, streemUrl)

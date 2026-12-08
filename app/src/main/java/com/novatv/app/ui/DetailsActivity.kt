@@ -34,7 +34,7 @@ class DetailsActivity : AppCompatActivity() {
             resolveAndPlay(current)
         }
         binding.btnFav.setOnClickListener {
-            binding.btnFav.text = "? ??? ???????"
+            binding.btnFav.text = "? " + "\u062a\u0645\u062a \u0627\u0644\u0625\u0636\u0627\u0641\u0629"
         }
 
         val similar = MockData.similarTo(m)
@@ -51,13 +51,14 @@ class DetailsActivity : AppCompatActivity() {
         binding.detailPoster.load(m.imageUrl) { crossfade(true) }
         binding.detailTitle.text = m.title
         binding.detailType.text = listOfNotNull(m.category.takeIf { it.isNotBlank() }, m.source.takeIf { it.isNotBlank() }).joinToString(" ? ")
-        binding.detailMeta.text = "?    ?      ?      ?   "
+        val ratingPart = if (m.rating > 0) "?    ?   " else ""
+        binding.detailMeta.text = ratingPart + listOf(m.year, m.duration, m.subtitle).filter { it.isNotBlank() }.joinToString("   ?   ")
         binding.detailDesc.text = m.description
     }
 
     private fun loadDetails(m: MediaItem) {
         if (m.source.isBlank()) return
-        binding.detailDesc.text = m.description + "\n\n???? ????? ????????..."
+        binding.detailDesc.text = m.description + "\n\n" + "\u062c\u0627\u0631\u064a \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644..."
         lifecycleScope.launch {
             val loaded = Repo.loadDetails(m)
             item = loaded
@@ -75,14 +76,14 @@ class DetailsActivity : AppCompatActivity() {
             openPlayer(m.title, existing)
             return
         }
-        Toast.makeText(this, "???? ??????? ???? ???????...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "\u062c\u0627\u0631\u064a \u0627\u0633\u062a\u062e\u0631\u0627\u062c \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0634\u063a\u064a\u0644...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val url = Repo.loadStreamUrl(m)
             if (url.isNotBlank()) {
                 item = (item ?: m).copy(streamUrl = url)
                 openPlayer(m.title, url)
             } else {
-                Toast.makeText(this@DetailsActivity, "???? ??????? ???? ??????? ?? ?????? ??????", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@DetailsActivity, "\u062a\u0639\u0630\u0631 \u0627\u0633\u062a\u062e\u0631\u0627\u062c \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u0645\u0635\u062f\u0631 \u062d\u0627\u0644\u064a\u0627\u064b", Toast.LENGTH_LONG).show()
             }
         }
     }

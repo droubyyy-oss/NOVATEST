@@ -2,7 +2,6 @@ package com.novatv.app.ui.mobile
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -51,18 +50,21 @@ class MainMobileActivity : AppCompatActivity() {
 
     private fun loadContent() {
         lifecycleScope.launch {
-            val sections = Repo.homeSections()
+            val sections = runCatching { Repo.homeSections() }.getOrDefault(emptyList())
             loadedSections = sections
             val featured = sections.flatMap { it.items }.filter { it.imageUrl.isNotBlank() }.take(5)
-            if (featured.isNotEmpty()) setupHero(featured)
-            setupSections(sections)
-            if (sections.all { it.items.isEmpty() }) {
-                Toast.makeText(this@MainMobileActivity, "???? ????? ??????? ??????. ???? ??????.", Toast.LENGTH_LONG).show()
+            if (featured.isNotEmpty()) setupHero(featured) else setupHero(MockData.featured)
+            if (sections.isNotEmpty()) {
+                setupSections(sections)
+            } else {
+                setupSections(MockData.homeSections())
+                Toast.makeText(this@MainMobileActivity, "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 \u062d\u0627\u0644\u064a\u0627\u064b\u060c \u062a\u0645 \u0639\u0631\u0636 \u0645\u062d\u062a\u0648\u0649 \u062a\u062c\u0631\u064a\u0628\u064a.", Toast.LENGTH_LONG).show()
             }
         }
     }
 
     private fun setupHero(items: List<MediaItem>) {
+        if (items.isEmpty()) return
         binding.heroPager.adapter = HeroAdapter(items) { openDetails(it) }
         binding.heroPager.offscreenPageLimit = 2
         renderDots(items.size, 0)
@@ -109,19 +111,23 @@ class MainMobileActivity : AppCompatActivity() {
             val v = binding.chipsRow.getChildAt(i)
             v.isSelected = (MockData.categories.getOrNull(i)?.id == cat.id)
         }
+        val source = if (loadedSections.isNotEmpty()) loadedSections else MockData.homeSections()
         val sections = when (cat.id) {
-            "movies" -> loadedSections.filter { it.title.contains("????") || it.title.contains("????") }
-            "series" -> loadedSections.filter { it.title.contains("?????") }
-            else -> loadedSections
-        }.ifEmpty { loadedSections }
-        setupSections(if (cat.id == "all") loadedSections else sections)
+            "movies" -> source.filter { s -> s.title.contains("\u0623\u0641\u0644\u0627\u0645") || s.title.contains("\u0641\u0644\u0627\u0645") || s.items.any { it.type == ContentType.MOVIE } }
+            "series" -> source.filter { s -> s.title.contains("\u0645\u0633\u0644\u0633\u0644") || s.items.any { it.type == ContentType.SERIES } }
+            "live" -> source.filter { s -> s.title.contains("\u0645\u0628\u0627\u0634\u0631") || s.items.any { it.type == ContentType.LIVE } }
+            "sports" -> source.filter { s -> s.title.contains("\u0631\u064a\u0627\u0636") || s.items.any { it.type == ContentType.SPORT } }
+            "kids" -> source.filter { s -> s.title.contains("\u0623\u0637\u0641\u0627\u0644") || s.items.any { it.type == ContentType.KIDS } }
+            else -> source
+        }
+        setupSections(if (sections.isNotEmpty()) sections else source)
     }
 
     private fun setupSections(sections: List<HomeSection>, loading: Boolean = false) {
         binding.sectionsContainer.removeAllViews()
         if (loading) {
             val tv = TextView(this).apply {
-                text = "???? ????? ??????? ?? ???????..."
+                text = "\u062c\u0627\u0631\u064a \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u062d\u062a\u0648\u0649 \u0645\u0646 \u0627\u0644\u0645\u0635\u0627\u062f\u0631..."
                 setTextColor(ContextCompat.getColor(context, R.color.text_muted))
                 textSize = 16f
                 setPadding(24, 40, 24, 24)
@@ -131,7 +137,7 @@ class MainMobileActivity : AppCompatActivity() {
         }
         if (sections.isEmpty()) {
             val tv = TextView(this).apply {
-                text = "?? ???? ????? ????? ??????"
+                text = "\u0644\u0627 \u064a\u0648\u062c\u062f \u0645\u062d\u062a\u0648\u0649 \u0644\u0644\u0639\u0631\u0636 \u062d\u0627\u0644\u064a\u0627\u064b"
                 setTextColor(ContextCompat.getColor(context, R.color.text_muted))
                 textSize = 16f
                 setPadding(24, 40, 24, 24)

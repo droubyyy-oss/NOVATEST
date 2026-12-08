@@ -35,20 +35,21 @@ class MainTvActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupHero(MockData.featured.first())
-        setupSections(listOf(HomeSection("???? ????? ???????...", emptyList())))
+        setupSections(listOf(HomeSection("\u062c\u0627\u0631\u064a \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u062d\u062a\u0648\u0649...", emptyList())))
         setupNav()
         loadContent()
     }
 
     private fun loadContent() {
         lifecycleScope.launch {
-            val sections = Repo.homeSections()
+            val sections = runCatching { Repo.homeSections() }.getOrDefault(emptyList())
             loadedSections = sections
-            val first = sections.flatMap { it.items }.firstOrNull()
+            val source = if (sections.isNotEmpty()) sections else MockData.homeSections()
+            val first = source.flatMap { it.items }.firstOrNull()
             if (first != null) setupHero(first)
-            setupSections(sections)
-            if (sections.all { it.items.isEmpty() }) {
-                Toast.makeText(this@MainTvActivity, "???? ????? ??????? ??????", Toast.LENGTH_LONG).show()
+            setupSections(source)
+            if (sections.isEmpty()) {
+                Toast.makeText(this@MainTvActivity, "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 \u062d\u0627\u0644\u064a\u0627\u064b\u060c \u062a\u0645 \u0639\u0631\u0636 \u0645\u062d\u062a\u0648\u0649 \u062a\u062c\u0631\u064a\u0628\u064a.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -57,13 +58,13 @@ class MainTvActivity : AppCompatActivity() {
         binding.tvHeroImage.load(item.backdropUrl.ifBlank { item.imageUrl }) { crossfade(true) }
         binding.tvHeroBadge.text = when {
             item.source.isNotBlank() -> item.source
-            item.type == ContentType.LIVE -> "?????"
-            item.type == ContentType.SPORT -> "?????"
-            else -> "????"
+            item.type == ContentType.LIVE -> "\u0645\u0628\u0627\u0634\u0631"
+            item.type == ContentType.SPORT -> "\u0631\u064a\u0627\u0636\u0629"
+            else -> "\u0645\u0645\u064a\u0632"
         }
         binding.tvHeroTitle.text = item.title
-        val ratingPart = if (item.rating > 0) "   ?   ? ${item.rating}" else ""
-        binding.tvHeroMeta.text = "${item.subtitle}   ?   ${item.year}$ratingPart"
+        val ratingPart = if (item.rating > 0) "   ?   ? " else ""
+        binding.tvHeroMeta.text = "   ?   "
         binding.tvHeroDesc.text = item.description
         val open = {
             val i = Intent(this, DetailsActivity::class.java)
@@ -110,15 +111,20 @@ class MainTvActivity : AppCompatActivity() {
         navs.forEach { (view, key) ->
             view.setOnClickListener {
                 select(view)
+                val source = if (loadedSections.isNotEmpty()) loadedSections else MockData.homeSections()
                 when (key) {
                     "all" -> {
-                        val first = loadedSections.flatMap { it.items }.firstOrNull()
+                        val first = source.flatMap { it.items }.firstOrNull()
                         if (first != null) setupHero(first)
-                        setupSections(loadedSections)
+                        setupSections(source)
                     }
-                    "movies" -> showFiltered("????", "???????")
-                    "series" -> showFiltered("?????", "?????????")
-                    "live", "sports", "kids" -> { Toast.makeText(this, "??? ????? ??? ????? ?? ??????? ???????", Toast.LENGTH_SHORT).show() }
+                    "movies" -> showFiltered(source, "\u0623\u0641\u0644\u0627\u0645", "\u0627\u0644\u0623\u0641\u0644\u0627\u0645")
+                    "series" -> showFiltered(source, "\u0645\u0633\u0644\u0633\u0644", "\u0627\u0644\u0645\u0633\u0644\u0633\u0644\u0627\u062a")
+                    "live", "sports", "kids" -> {
+                        val filtered = source.filter { s -> s.title.contains("\u0631\u064a\u0627\u0636") || s.title.contains("\u0645\u0628\u0627\u0634\u0631") || s.title.contains("\u0623\u0637\u0641\u0627\u0644") }
+                        if (filtered.isNotEmpty()) { setupSections(filtered); setupHero(filtered.flatMap{it.items}.first()) }
+                        else Toast.makeText(this, "\u0644\u0627 \u062a\u0648\u062c\u062f \u0639\u0646\u0627\u0635\u0631 \u0644\u0647\u0630\u0627 \u0627\u0644\u0642\u0633\u0645 \u062d\u0627\u0644\u064a\u0627\u064b", Toast.LENGTH_SHORT).show()
+                    }
                     "search" -> startActivity(Intent(this, SearchActivity::class.java))
                     "settings" -> startActivity(Intent(this, SettingsActivity::class.java))
                 }
@@ -130,8 +136,8 @@ class MainTvActivity : AppCompatActivity() {
         }
     }
 
-    private fun showFiltered(keyword: String, title: String) {
-        val sections = loadedSections.filter { it.title.contains(keyword) || it.title.contains(title.replace("??", "")) }
+    private fun showFiltered(source: List<HomeSection>, keyword: String, title: String) {
+        val sections = source.filter { it.title.contains(keyword) || it.title.contains(title.replace("\u0627\u0644", "")) }
         val items = sections.flatMap { it.items }
         if (items.isNotEmpty()) setupHero(items.first())
         setupSections(if (sections.isNotEmpty()) sections else listOf(HomeSection(title, emptyList())))

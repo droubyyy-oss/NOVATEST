@@ -39,20 +39,20 @@ class SearchActivity : AppCompatActivity() {
             if (q.isBlank()) {
                 adapter.update(emptyList())
                 binding.searchEmpty.visibility = View.VISIBLE
-                binding.searchEmpty.text = "???? ?? Shoffree ? Akwam"
+                binding.searchEmpty.text = "ابحث في Shoffree و Akwam"
                 return@addTextChangedListener
             }
             binding.searchEmpty.visibility = View.VISIBLE
-            binding.searchEmpty.text = "???? ?????..."
+            binding.searchEmpty.text = "جاري البحث..."
             searchJob = lifecycleScope.launch {
                 delay(450)
                 val results = runCatching { Repo.search(q) }.getOrDefault(emptyList())
                 adapter.update(results)
                 binding.searchEmpty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
-                if (results.isEmpty()) binding.searchEmpty.text = "?? ???? ????? ?? \"\""
+                if (results.isEmpty()) binding.searchEmpty.text = "لا توجد نتائج لـ "{q}"".replace("{q}", q)
             }
         }
-        binding.searchEmpty.text = "???? ?? Shoffree ? Akwam"
+        binding.searchEmpty.text = "ابحث في Shoffree و Akwam"
         binding.searchInput.requestFocus()
     }
 }
