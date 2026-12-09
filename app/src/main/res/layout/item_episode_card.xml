@@ -91,7 +91,7 @@
                 android:layout_height="4dp"
                 android:max="100"
                 android:progress="0"
-                android:progressTint="#FFE50914"
+                android:progressTint="#FF7C3AED"
                 style="?android:attr/progressBarStyleHorizontal">
             </ProgressBar>
         </FrameLayout>

@@ -15,7 +15,7 @@
             </gradient>
             <stroke
                 android:width="2.50dp"
-                android:color="#FFF87171">
+                android:color="#FFC4B5FD">
             </stroke>
         </shape>
     </item>
@@ -31,7 +31,7 @@
             </solid>
             <stroke
                 android:width="2.50dp"
-                android:color="#FFF87171">
+                android:color="#FFC4B5FD">
             </stroke>
         </shape>
     </item>

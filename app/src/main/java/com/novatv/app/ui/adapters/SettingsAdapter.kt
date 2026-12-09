@@ -46,7 +46,7 @@ class SettingsAdapter(
             holder.b.tvSettingBadge.visibility = View.VISIBLE
             holder.b.tvSettingBadge.text = row.badgeText
             holder.b.tvSettingBadge.setBackgroundResource(
-                if (row.badgeActive) R.drawable.bg_badge_connected else R.drawable.bg_classic_red_selected
+                if (row.badgeActive) R.drawable.bg_aj_badge else R.drawable.bg_aj_badge_off
             )
         } else {
             holder.b.tvSettingBadge.visibility = View.GONE

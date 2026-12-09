@@ -220,7 +220,7 @@
             android:visibility="gone"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:indeterminateTint="#FFFF1744">
+            android:indeterminateTint="#FFA855F7">
         </ProgressBar>
     </FrameLayout>
 </LinearLayout>

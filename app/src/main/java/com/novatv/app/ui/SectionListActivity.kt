@@ -23,7 +23,7 @@ class SectionListActivity : AppCompatActivity() {
         binding.etUnifiedSearch.isEnabled = false
         binding.btnSearchBack.setOnClickListener { finish() }
         binding.layoutSearchEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        binding.tvSearchCount.text = " نتيجة"
+        binding.tvSearchCount.text = "${items.size} نتيجة"
 
         val adapter = SearchResultAdapter { item ->
             val i = Intent(this, DetailsActivity::class.java)

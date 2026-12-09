@@ -7,7 +7,7 @@
     </solid>
     <stroke
         android:width="1.50dp"
-        android:color="#40FF3B30">
+        android:color="#40A855F7">
     </stroke>
     <corners
         android:radius="20dp">

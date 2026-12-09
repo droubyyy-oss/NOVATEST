@@ -24,7 +24,7 @@
     </TextView>
     <View
         android:id="@+id/seasonIndicator"
-        android:background="#FFE50914"
+        android:background="#FF7C3AED"
         android:visibility="gone"
         android:layout_width="22dp"
         android:layout_height="3dp"

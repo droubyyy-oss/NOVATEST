@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- ALJOUD+ Exact Color Palette -->
-    <color name="bg_dark">#FF030508</color>
+    <!-- ALJOUD+ palette: cyan -> violet, taken from the logo -->
+    <color name="bg_dark">#FF060A1A</color>
     <color name="surface_dark">#FF0C101D</color>
     <color name="surface_card">#FF14203D</color>
     <color name="card_bg">#FF0D1421</color>
@@ -14,14 +14,14 @@
     <color name="ic_launcher_bg">#FF050A18</color>
 
     <!-- Core aliases -->
-    <color name="bg">#FF030508</color>
+    <color name="bg">#FF060A1A</color>
     <color name="bg_soft">#FF0C101D</color>
     <color name="bg_card">#FF0D1421</color>
     <color name="bg_card_focus">#FF14203D</color>
-    <color name="primary">#FFE50914</color>
-    <color name="primary_dark">#FFB91C1C</color>
-    <color name="accent">#FF38BDF8</color>
-    <color name="accent2">#FF8B5CF6</color>
+    <color name="primary">#FF7C3AED</color>
+    <color name="primary_dark">#FF5B21B6</color>
+    <color name="accent">#FF22D3EE</color>
+    <color name="accent2">#FFA855F7</color>
     <color name="text">#FFFFFFFF</color>
     <color name="text_muted">#FF94A3B8</color>
     <color name="gold">#FFFACC15</color>
@@ -32,4 +32,11 @@
     <color name="transparent">#00000000</color>
     <color name="overlay">#CC050812</color>
     <color name="overlay_soft">#80050812</color>
+    <color name="aj_cyan">#FF22D3EE</color>
+    <color name="aj_blue">#FF3B82F6</color>
+    <color name="aj_violet">#FF7C3AED</color>
+    <color name="aj_purple">#FFA855F7</color>
+    <color name="aj_panel">#E60E1430</color>
+    <color name="aj_panel_border">#FF242E5C</color>
+    <color name="aj_text_muted">#FF9AA6C8</color>
 </resources>

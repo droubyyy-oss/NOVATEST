@@ -39,6 +39,10 @@ object FavoritesManager {
         return out
     }
 
+    fun clear(ctx: Context) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(KEY_ITEMS).apply()
+    }
+
     fun isFavorite(ctx: Context, item: MediaItem): Boolean {
         val key = keyOf(item)
         return getAll(ctx).any { keyOf(it) == key }

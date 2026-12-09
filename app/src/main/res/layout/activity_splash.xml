@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    android:background="#FF070709"
+    android:background="#FF060A1A"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <ImageView
@@ -10,7 +10,7 @@
         android:src="@drawable/app_bg"
         android:scaleType="centerCrop"
         android:contentDescription="Background"
-        android:alpha="0.25">
+        android:alpha="1.0">
     </ImageView>
     <View
         android:background="@drawable/bg_splash_red_glow"
@@ -26,8 +26,8 @@
         android:layout_height="wrap_content"
         android:alpha="0.0">
         <ImageView
-            android:layout_width="110dp"
-            android:layout_height="68dp"
+            android:layout_width="230dp"
+            android:layout_height="128dp"
             android:src="@drawable/logo_transparent"
             android:scaleType="fitCenter"
             android:adjustViewBounds="true"

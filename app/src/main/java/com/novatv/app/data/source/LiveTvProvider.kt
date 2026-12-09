@@ -34,6 +34,10 @@ object LiveTvProvider {
 
     @Volatile private var cachedCategories: List<LiveCategory>? = null
 
+    fun clearCache() {
+        cachedCategories = null
+    }
+
     suspend fun loadCategories(forceRefresh: Boolean = false): List<LiveCategory> = withContext(Dispatchers.IO) {
         if (!forceRefresh) {
             cachedCategories?.let { return@withContext it }
