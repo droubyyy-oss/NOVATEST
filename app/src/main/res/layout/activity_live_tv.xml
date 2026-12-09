@@ -439,7 +439,7 @@
                         android:id="@+id/tvLockedNotice"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="الشاشة مقفلة • اضغط هنا لإلغاء القفل ������"
+                        android:text="الشاشة مقفلة • اضغط هنا لإلغاء القفل"
                         android:fontFamily="@font/meme">
                     </TextView>
                 </LinearLayout>

@@ -19,6 +19,7 @@ import com.novatv.app.data.AppConfig
 import com.novatv.app.data.source.LiveTvProvider
 import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivityMainBinding
+import com.novatv.app.util.CrashReporter
 import com.novatv.app.vpn.VpnManager
 import com.novatv.app.vpn.VpnQuickConnectDialog
 import com.novatv.app.vpn.VpnStatus
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         setupBottomActions()
         observeVpnState()
         updateTopCapsule()
+        CrashReporter.showIfCrashed(this)
     }
 
     override fun onResume() {

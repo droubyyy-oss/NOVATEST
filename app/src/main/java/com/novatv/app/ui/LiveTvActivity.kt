@@ -48,9 +48,16 @@ class LiveTvActivity : AppCompatActivity() {
         b = ActivityLiveTvBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        setupRecyclerViews()
-        setupSearchAndActions()
-        loadLiveChannels()
+        runCatching {
+            setupRecyclerViews()
+            setupSearchAndActions()
+            loadLiveChannels()
+        }.onFailure { showError("تعذر فتح البث المباشر", it) }
+    }
+
+    private fun showError(title: String, e: Throwable) {
+        android.util.Log.e("LiveTv", title, e)
+        Toast.makeText(this, "$title: ${e.javaClass.simpleName} ${e.message.orEmpty()}".take(200), Toast.LENGTH_LONG).show()
     }
 
     override fun onStop() {
@@ -135,6 +142,7 @@ class LiveTvActivity : AppCompatActivity() {
     private fun loadLiveChannels() {
         b.progressLiveTv.visibility = View.VISIBLE
         lifecycleScope.launch {
+          runCatching {
             val loaded = runCatching { LiveTvProvider.loadCategories() }.getOrDefault(emptyList())
             val favs = FavoritesManager.getAll(this@LiveTvActivity).filter { it.type == ContentType.LIVE }
             categories = listOf(LiveCategory("fav", "المفضلة", favs)) + loaded
@@ -146,6 +154,10 @@ class LiveTvActivity : AppCompatActivity() {
                 selectCategory(firstCat.id)
                 firstCat.channels.firstOrNull()?.let { playChannel(it) }
             }
+          }.onFailure {
+            b.progressLiveTv.visibility = View.GONE
+            showError("تعذر تحميل القنوات", it)
+          }
         }
     }
 
@@ -167,6 +179,11 @@ class LiveTvActivity : AppCompatActivity() {
     }
 
     private fun playChannel(ch: MediaItem) {
+        runCatching { playChannelInternal(ch) }
+            .onFailure { showError("تعذر تشغيل القناة", it) }
+    }
+
+    private fun playChannelInternal(ch: MediaItem) {
         currentChannel = ch
         chAdapter.setSelectedUrl(ch.streamUrl)
         b.nowPlayingTitle.text = ch.title
