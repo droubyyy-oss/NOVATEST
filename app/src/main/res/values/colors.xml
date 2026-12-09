@@ -1,20 +1,35 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <color name="bg">#0D0D0D</color>
-    <color name="bg_soft">#161616</color>
-    <color name="bg_card">#1E1E1E</color>
-    <color name="bg_card_focus">#2A2A2A</color>
-    <color name="primary">#D50000</color>
-    <color name="primary_dark">#A80000</color>
-    <color name="accent">#FFB300</color>
-    <color name="accent2">#FF5252</color>
-    <color name="text">#F5F5F5</color>
-    <color name="text_muted">#B3B3B3</color>
-    <color name="gold">#FFB300</color>
-    <color name="green">#2ECC71</color>
-    <color name="red">#D50000</color>
-    <color name="white">#FFFFFF</color>
-    <color name="black">#000000</color>
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alammna+ Exact Color Palette -->
+    <color name="bg_dark">#FF030508</color>
+    <color name="surface_dark">#FF0C101D</color>
+    <color name="surface_card">#FF14203D</color>
+    <color name="card_bg">#FF0D1421</color>
+    <color name="accent_blue">#FF1E88E5</color>
+    <color name="accent_cyan">#FF6AB6C8</color>
+    <color name="accent_green">#FF00E676</color>
+    <color name="accent_orange">#FFFF8F00</color>
+    <color name="accent_purple">#FFBB86FC</color>
+    <color name="accent_red">#FFCF6679</color>
+    <color name="ic_launcher_bg">#FF050A18</color>
+
+    <!-- Core aliases -->
+    <color name="bg">#FF030508</color>
+    <color name="bg_soft">#FF0C101D</color>
+    <color name="bg_card">#FF0D1421</color>
+    <color name="bg_card_focus">#FF14203D</color>
+    <color name="primary">#FFE50914</color>
+    <color name="primary_dark">#FFB91C1C</color>
+    <color name="accent">#FF38BDF8</color>
+    <color name="accent2">#FF8B5CF6</color>
+    <color name="text">#FFFFFFFF</color>
+    <color name="text_muted">#FF94A3B8</color>
+    <color name="gold">#FFFACC15</color>
+    <color name="green">#FF22C55E</color>
+    <color name="red">#FFEF4444</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
     <color name="transparent">#00000000</color>
-    <color name="overlay">#B3000000</color>
-    <color name="overlay_soft">#80000000</color>
+    <color name="overlay">#CC050812</color>
+    <color name="overlay_soft">#80050812</color>
 </resources>

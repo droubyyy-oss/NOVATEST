@@ -1,26 +1,25 @@
-package com.novatv.app.ui
+﻿package com.novatv.app.ui
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import coil.load
+import com.novatv.app.R
 import com.novatv.app.data.MediaItem
-import com.novatv.app.data.MockData
 import com.novatv.app.data.source.Repo
-import com.novatv.app.databinding.ActivityDetailsBinding
-import com.novatv.app.ui.mobile.MediaCardAdapter
+import com.novatv.app.databinding.ActivityMovieDetailBinding
 import kotlinx.coroutines.launch
 
 class DetailsActivity : AppCompatActivity() {
-    private lateinit var binding: ActivityDetailsBinding
+    private lateinit var binding: ActivityMovieDetailBinding
     private var item: MediaItem? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivityDetailsBinding.inflate(layoutInflater)
+        binding = ActivityMovieDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         item = intent.getParcelableExtra("item")
@@ -28,39 +27,34 @@ class DetailsActivity : AppCompatActivity() {
         render(m)
         loadDetails(m)
 
-        binding.btnBack.setOnClickListener { finish() }
-        binding.btnPlay.setOnClickListener {
-            val current = item ?: return@setOnClickListener
-            resolveAndPlay(current)
-        }
-        binding.btnFav.setOnClickListener {
-            binding.btnFav.text = "? " + "\u062a\u0645\u062a \u0627\u0644\u0625\u0636\u0627\u0641\u0629"
-        }
-
-        val similar = MockData.similarTo(m)
-        binding.similarRecycler.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
-        binding.similarRecycler.adapter = MediaCardAdapter(similar) { next ->
-            val i = Intent(this, DetailsActivity::class.java)
-            i.putExtra("item", next)
-            startActivity(i)
+        binding.btnBackDetail.setOnClickListener { finish() }
+        binding.btnPlay.setOnClickListener { resolveAndPlay(item ?: m) }
+        binding.btnTrailer.visibility = View.GONE
+        binding.btnDownloadMovie.visibility = View.GONE
+        binding.btnMovieFavorite.setOnClickListener {
+            Toast.makeText(this, "تمت الإضافة للمفضلة (محلياً)", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun render(m: MediaItem) {
-        binding.detailBackdrop.load(m.backdropUrl.ifBlank { m.imageUrl }) { crossfade(true) }
-        binding.detailPoster.load(m.imageUrl) { crossfade(true) }
-        binding.detailTitle.text = m.title
-        binding.detailType.text = listOfNotNull(m.category.takeIf { it.isNotBlank() }, m.source.takeIf { it.isNotBlank() }).joinToString(" ? ")
-        val ratingPart = if (m.rating > 0) "?  ? " else ""
-        binding.detailMeta.text = ratingPart + listOf(m.year, m.duration, m.subtitle).filter { it.isNotBlank() }.joinToString(" ? ")
-        binding.detailDesc.text = m.description
+        binding.imgBackdrop.load(m.backdropUrl.ifBlank { m.imageUrl }) { crossfade(true) }
+        binding.imgPoster.load(m.imageUrl) { crossfade(true); placeholder(R.drawable.bg_placeholder_logo); error(R.drawable.bg_placeholder_logo) }
+        binding.tvTitle.text = m.title
+        binding.tvRating.text = if (m.rating > 0) String.format("%.1f", m.rating) else "-"
+        binding.tvYear.text = m.year.ifBlank { "-" }
+        binding.tvDuration.text = m.duration.ifBlank { "-" }
+        binding.tvGenre.text = listOfNotNull(m.category.takeIf { it.isNotBlank() }, m.source.takeIf { it.isNotBlank() }).joinToString(" • ")
+        binding.tvPlot.text = m.description.ifBlank { "لا يوجد وصف متاح حالياً." }
+        binding.tvCastSummary.text = m.subtitle.ifBlank { "" }
+        binding.progressMovieDetail.visibility = View.GONE
     }
 
     private fun loadDetails(m: MediaItem) {
         if (m.source.isBlank()) return
-        binding.detailDesc.text = m.description + "\n\n" + "\u062c\u0627\u0631\u064a \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644..."
+        binding.progressMovieDetail.visibility = View.VISIBLE
+        binding.tvPlot.text = (m.description.ifBlank { "" }) + "\n\nجاري تحميل التفاصيل..."
         lifecycleScope.launch {
-            val loaded = Repo.loadDetails(m)
+            val loaded = runCatching { Repo.loadDetails(m) }.getOrDefault(m)
             item = loaded
             render(loaded)
         }
@@ -68,26 +62,24 @@ class DetailsActivity : AppCompatActivity() {
 
     private fun resolveAndPlay(m: MediaItem) {
         val existing = m.streamUrl
-        if (existing.isNotBlank() && (existing.contains(".m3u8") || existing.contains(".mp4"))) {
-            openPlayer(m.title, existing)
-            return
+        if (existing.isNotBlank() && (existing.contains(".m3u8") || existing.contains(".mp4") || existing.contains(".mpd"))) {
+            openPlayer(m.title, existing); return
         }
+        if (m.type.name == "LIVE" && existing.isNotBlank()) { openPlayer(m.title, existing); return }
         if (m.source.isBlank()) {
-            if (existing.isBlank()) {
-                Toast.makeText(this, "?? ???? ???? ????? ???? ??????.", Toast.LENGTH_LONG).show()
-                return
-            }
-            openPlayer(m.title, existing)
-            return
+            if (existing.isBlank()) { Toast.makeText(this, "لا يوجد رابط تشغيل لهذا العنصر حالياً.", Toast.LENGTH_LONG).show(); return }
+            openPlayer(m.title, existing); return
         }
-        Toast.makeText(this, "\u062c\u0627\u0631\u064a \u0627\u0633\u062a\u062e\u0631\u0627\u062c \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0645\u0646 \u0627\u0644\u0645\u0635\u062f\u0631...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "جاري استخراج رابط التشغيل من المصدر...", Toast.LENGTH_SHORT).show()
+        binding.progressMovieDetail.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val url = Repo.loadStreamUrl(m)
+            val url = runCatching { Repo.loadStreamUrl(m) }.getOrDefault("")
+            binding.progressMovieDetail.visibility = View.GONE
             if (url.isNotBlank()) {
                 item = (item ?: m).copy(streamUrl = url)
                 openPlayer(m.title, url)
             } else {
-                Toast.makeText(this@DetailsActivity, "\u062a\u0639\u0630\u0631 \u0627\u0633\u062a\u062e\u0631\u0627\u062c \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0645\u0646 \u0647\u0630\u0627 \u0627\u0644\u0645\u0635\u062f\u0631 \u062d\u0627\u0644\u064a\u0627\u064b", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@DetailsActivity, "تعذر استخراج رابط التشغيل من هذا المصدر حالياً.", Toast.LENGTH_LONG).show()
             }
         }
     }

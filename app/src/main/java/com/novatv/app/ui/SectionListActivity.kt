@@ -2,32 +2,36 @@
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import com.novatv.app.data.MediaItem
-import com.novatv.app.databinding.ActivitySearchBinding
-import com.novatv.app.ui.mobile.MediaGridAdapter
+import com.novatv.app.databinding.ActivityUnifiedSearchBinding
+import com.novatv.app.ui.adapters.SearchResultAdapter
 
 class SectionListActivity : AppCompatActivity() {
-    private lateinit var binding: ActivitySearchBinding
+    private lateinit var binding: ActivityUnifiedSearchBinding
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        binding = ActivitySearchBinding.inflate(layoutInflater)
+        binding = ActivityUnifiedSearchBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         val title = intent.getStringExtra("title") ?: "القائمة"
         val items = intent.getParcelableArrayListExtra<MediaItem>("items") ?: arrayListOf()
 
-        binding.searchInput.setText(title)
-        binding.searchInput.isEnabled = false
-        binding.searchEmpty.visibility = android.view.View.GONE
-        binding.btnBackSearch.setOnClickListener { finish() }
+        binding.etUnifiedSearch.setText(title)
+        binding.etUnifiedSearch.isEnabled = false
+        binding.btnSearchBack.setOnClickListener { finish() }
+        binding.layoutSearchEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        binding.tvSearchCount.text = " نتيجة"
 
-        binding.searchResults.layoutManager = GridLayoutManager(this, 3)
-        binding.searchResults.adapter = MediaGridAdapter(items) { item ->
+        val adapter = SearchResultAdapter { item ->
             val i = Intent(this, DetailsActivity::class.java)
             i.putExtra("item", item)
             startActivity(i)
         }
+        binding.rvSearchResults.layoutManager = GridLayoutManager(this, 3)
+        binding.rvSearchResults.adapter = adapter
+        adapter.submitList(items)
     }
 }

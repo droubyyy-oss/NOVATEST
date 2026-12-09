@@ -1,172 +1,171 @@
 package com.novatv.app.data.source
 
 import com.novatv.app.data.ContentType
+import com.novatv.app.data.EpisodeItem
 import com.novatv.app.data.HomeSection
 import com.novatv.app.data.MediaItem
+import com.novatv.app.data.StreamSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import java.net.URLEncoder
 
 class AkwamProvider : ContentProvider {
     override val name = "Akwam"
-    override val mainUrl = "https://ak.sv"
+    override val mainUrl = "https://akwams.org"
+    private val bases = listOf("https://akwams.org", "https://ak.sv", "https://akw.to", "https://akw.cx")
 
-    private val bases = listOf("https://ak.sv", "https://akw.to", "https://akw.cx", "https://akwams.org")
-
-    override suspend fun getHomeSections(): List<HomeSection> = withContext(Dispatchers.IO) {
-        val sections = mutableListOf<HomeSection>()
-        for (base in bases) {
-            val movies = runCatching { parseCards(Http.getDoc("/movies", referer = base), base) }.getOrDefault(emptyList())
-            val series = runCatching { parseCards(Http.getDoc("/series", referer = base), base) }.getOrDefault(emptyList())
-            if (movies.isNotEmpty() || series.isNotEmpty()) {
-                if (movies.isNotEmpty()) sections.add(HomeSection("Akwam - \u0623\u0641\u0644\u0627\u0645", movies.take(12)))
-                if (series.isNotEmpty()) sections.add(HomeSection("Akwam - \u0645\u0633\u0644\u0633\u0644\u0627\u062a", series.take(12)))
-                return@withContext sections
-            }
-        }
-        sections
+    private suspend fun fetchDoc(url: String, referer: String = mainUrl): Document {
+        val res = Http.getResponse(url, referer = referer)
+        if (!Http.isCloudflareBlocked(res.code, res.text) && res.text.length > 200) return res.document
+        val wvHtml = WebViewResolver.fetchHtmlWithWebView(url, referer)
+        return Jsoup.parse(wvHtml.ifBlank { res.text }, url)
     }
 
-    private fun fetch(url: String): org.jsoup.nodes.Document {
-        var last: Exception? = null
-        val candidates = mutableListOf(url)
-        for (b in bases) candidates.add(url.replace(Regex("^https?://[^/]+"), b))
-        for (u in candidates.distinct()) {
-            try { return Http.getDoc(u, referer = u.substringBefore("/", u).let { if (it.startsWith("http")) "//" else mainUrl }) } catch (e: Exception) { last = e }
+    override suspend fun getHomeSections(): List<HomeSection> = withContext(Dispatchers.IO) {
+        for (base in bases) {
+            val sections = coroutineScope {
+                val mDef = async {
+                    runCatching { parseCards(fetchDoc("$base/movies?page=1", base), base) }.getOrDefault(emptyList())
+                }
+                val sDef = async {
+                    runCatching { parseCards(fetchDoc("$base/series?page=1", base), base) }.getOrDefault(emptyList())
+                }
+                val movies = mDef.await()
+                val series = sDef.await()
+                buildList {
+                    if (movies.isNotEmpty()) add(HomeSection("Akwam - أفلام", movies.take(18)))
+                    if (series.isNotEmpty()) add(HomeSection("Akwam - مسلسلات", series.take(18)))
+                }
+            }
+            if (sections.isNotEmpty()) return@withContext sections
         }
-        throw (last ?: RuntimeException("Akwam fetch failed"))
+        emptyList()
     }
 
     override suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
         for (base in bases) {
-            val items = runCatching { parseCards(Http.getDoc("/search?q=", referer = base), base) }.getOrDefault(emptyList())
-            if (items.isNotEmpty()) return@withContext items.take(30)
+            val items = runCatching { parseCards(fetchDoc("$base/search?q=$q", base), base) }.getOrDefault(emptyList())
+            if (items.isNotEmpty()) return@withContext items.take(25)
         }
         emptyList()
     }
 
     override suspend fun loadDetails(item: MediaItem): MediaItem = withContext(Dispatchers.IO) {
         val url = item.pageUrl.ifBlank { return@withContext item }
-        val d = runCatching { fetch(url) }.getOrDefault(Jsoup.parse(""))
-        val title = d.selectFirst("h1.entry-title, h1")?.text()?.trim()?.ifBlank { item.title } ?: item.title
-        val poster = d.selectFirst("picture > img, .entry-image img, img")?.let { el ->
+        val base = Http.baseOf(url)
+        val doc = runCatching { fetchDoc(url, base) }.getOrNull() ?: return@withContext item
+        val title = doc.selectFirst("h1.entry-title, h1")?.text()?.trim()?.ifBlank { item.title } ?: item.title
+        val poster = doc.selectFirst("picture > img, .entry-image img, img")?.let { el ->
             el.attr("data-src").ifBlank { el.attr("src") }
-        }?.let { Http.fixUrl(it, baseFor(url)) } ?: item.imageUrl
-        val desc = d.selectFirst("div.widget-body p, .entry-content p")?.text()?.trim().orEmpty().ifBlank { item.description }
-        val year = Regex("(20\\d{2}|19\\d{2})").find(d.select("div.font-size-16.text-white.mt-2, .badge-secondary").text())?.groupValues?.get(1) ?: item.year
+        }?.let { Http.fixUrl(it, base) }?.ifBlank { item.imageUrl } ?: item.imageUrl
+        val desc = doc.selectFirst("div.widget-body p, .entry-content p")?.text()?.trim().orEmpty().ifBlank { item.description }
+        val year = Regex("""(20\d{2}|19\d{2})""").find(doc.select("div.font-size-16.text-white.mt-2, .badge-secondary").text())?.value ?: item.year
 
-        val epLinks = d.select("#series-episodes a[href]").mapNotNull { a ->
-            val href = a.attr("href").trim()
-            if (href.isBlank()) null else Http.fixUrl(href, baseFor(url))
-        }.distinct()
-        val watchTarget = epLinks.firstOrNull() ?: url
-        val note = if (epLinks.size > 1) "\n\n\u0639\u062f\u062f \u0627\u0644\u062d\u0644\u0642\u0627\u062a \u0627\u0644\u0645\u0643\u062a\u0634\u0641\u0629:  (\u0633\u064a\u062a\u0645 \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0623\u0648\u0644 \u062d\u0627\u0644\u064a\u0627\u064b)." else ""
+        val epElements = doc.select("#series-episodes a.text-white, #series-episodes a[href]")
+            .filter { it.attr("href").isNotBlank() && it.text().isNotBlank() }
+            .distinctBy { it.attr("href") }
+
+        val episodes = epElements.mapIndexed { idx, a ->
+            val epHref = Http.fixUrl(a.attr("href"), base)
+            val epText = a.text().trim()
+            val epNum = Regex("""\d+""").find(epText)?.value?.toIntOrNull()
+                ?: Regex("""الحلقة[^\d]*(\d+)""").find(epHref)?.groupValues?.get(1)?.toIntOrNull()
+                ?: (idx + 1)
+            EpisodeItem(epText.ifBlank { "الحلقة $epNum" }, epNum, 1, epHref, poster)
+        }.let { eps ->
+            if ((eps.lastOrNull()?.episodeNumber ?: 1) < (eps.firstOrNull()?.episodeNumber ?: 0)) eps.reversed() else eps
+        }
+
+        val isSeries = episodes.isNotEmpty() || url.contains("/series/")
         item.copy(
-            title = title,
-            imageUrl = poster,
-            backdropUrl = poster,
-            description = desc + note,
-            year = year,
-            streamUrl = watchTarget,
-            pageUrl = url
+            title = title, imageUrl = poster, backdropUrl = poster,
+            description = desc, year = year,
+            type = if (isSeries) ContentType.SERIES else ContentType.MOVIE,
+            streamUrl = episodes.firstOrNull()?.pageUrl ?: url,
+            episodes = episodes
         )
     }
 
-    override suspend fun loadStreamUrl(item: MediaItem): String = withContext(Dispatchers.IO) {
+    override suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> = withContext(Dispatchers.IO) {
         val page = item.streamUrl.ifBlank { item.pageUrl }
-        if (page.isBlank()) return@withContext ""
-        if (page.contains(".m3u8") || page.contains(".mp4")) return@withContext page
-        val baseUrl = page.trimEnd('/')
-
-        val watchUrl = if (baseUrl.endsWith("/watch")) baseUrl else "/watch"
-        runCatching {
-            val watchDoc = fetch(watchUrl)
-            val html = watchDoc.outerHtml()
-            val direct = Regex("""https?://[^\s"'<>\\]+\.(?:m3u8|mp4)[^\s"'<>\\]*""").find(html)?.value
-            if (!direct.isNullOrBlank()) return@withContext direct.replace("\\/", "/")
-            for (ifr in watchDoc.select("iframe[src], iframe[data-src]")) {
-                var src = ifr.attr("src").trim().ifBlank { ifr.attr("data-src").trim() }
-                if (src.startsWith("//")) src = "https:"
-                if (!src.startsWith("http")) continue
-                if (src.contains("facebook") || src.contains("ads")) continue
-                val inner = runCatching { Http.get(src, referer = watchUrl) }.getOrNull().orEmpty()
-                val m = Regex("""https?://[^\s"'<>\\]+\.(?:m3u8|mp4)[^\s"'<>\\]*""").find(inner)?.value
-                if (!m.isNullOrBlank()) return@withContext m.replace("\\/", "/")
-                val file = Regex("\"(?:file|src|url)\"\\s*:\\s*\"([^\"]+\\.(?:m3u8|mp4)[^\"]*)\"").find(inner)?.groupValues?.get(1)
-                if (!file.isNullOrBlank()) return@withContext file.replace("\\/", "/")
-            }
+        if (page.isBlank()) return@withContext emptyList()
+        if (page.contains(".m3u8", true) || page.contains(".mp4", true)) {
+            return@withContext listOf(StreamSource(page, "Akwam Direct", mainUrl))
         }
 
-        val downloadUrl = if (baseUrl.endsWith("/download")) baseUrl else "/download"
+        val baseUrl = page.trimEnd('/')
+        val out = mutableListOf<StreamSource>()
+
+        val watchUrl = if (baseUrl.endsWith("/watch")) baseUrl else "$baseUrl/watch"
         runCatching {
-            val d = fetch(downloadUrl)
-            for (a in d.select("a[href]")) {
-                var href = a.attr("href").trim()
-                if (href.startsWith("//")) href = "https:"
-                if (href.contains(".mp4") || href.contains(".m3u8")) return@withContext href
-            }
-            for (a in d.select("a[href]").take(10)) {
-                var href = a.attr("href").trim()
-                if (href.startsWith("//")) href = "https:"
-                if (!href.startsWith("http")) continue
-                val txt = (a.text() + " " + a.className()).lowercase()
-                if (txt.contains("download") || txt.contains("\u062a\u062d\u0645\u064a\u0644") || href.contains("/link/")) {
-                    val inner = runCatching { Http.get(href, referer = downloadUrl) }.getOrNull().orEmpty()
-                    val m = Regex("""https?://[^\s"'<>\\]+\.(?:m3u8|mp4)[^\s"'<>\\]*""").find(inner)?.value
-                    if (!m.isNullOrBlank()) return@withContext m.replace("\\/", "/")
+            val watchDoc = fetchDoc(watchUrl, baseUrl)
+            val html = watchDoc.outerHtml()
+            val direct = Http.extractDirectMedia(html)
+            if (direct.isNotBlank()) out.add(StreamSource(direct, "Akwam Direct", watchUrl))
+            watchDoc.select("iframe[src], iframe[data-src]").forEach { ifr ->
+                val src = Http.fixUrl(ifr.attr("src").ifBlank { ifr.attr("data-src") }, watchUrl)
+                if (src.startsWith("http") && !src.contains("ads") && !src.contains("facebook")) {
+                    out.addAll(Extractors.extract(src, baseUrl))
                 }
             }
         }
 
-        ""
-    }
-
-    private fun parseCards(doc: org.jsoup.nodes.Document, base: String): List<MediaItem> {
-        val out = mutableListOf<MediaItem>()
-        val boxes = doc.select("div.entry-box, div.col-lg-auto, .entry-card, .widget-body .row > div")
-        val elements = if (boxes.isNotEmpty()) boxes else doc.select("a.box, .entry-box")
-        for (el in elements) {
-            val a = if (el.tagName() == "a") el else el.selectFirst("a.box, a[href]") ?: continue
-            val href = a.attr("href").orEmpty()
-            if (href.isBlank()) continue
-            if (href.contains("/games/") || href.contains("/programs/") || href.contains("/ones/")) continue
-            val url = Http.fixUrl(href, baseFor(href).ifBlank { base })
-            val poster = el.selectFirst("picture > img, img")
-            val title = poster?.attr("alt")?.takeIf { it.isNotBlank() }
-                ?: el.selectFirst("h3.entry-title, .entry-title, h3")?.text()?.takeIf { it.isNotBlank() }
-                ?: a.attr("title").takeIf { it.isNotBlank() }
-                ?: continue
-            val img = (poster?.attr("data-src")?.ifBlank { null } ?: poster?.attr("src").orEmpty())
-            val imgUrl = if (img.isBlank()) "" else Http.fixUrl(img, baseFor(url))
-            val isSeries = url.contains("/series/") || url.contains("/shows/")
-            val type = if (isSeries) ContentType.SERIES else ContentType.MOVIE
-            val year = el.selectFirst(".badge-secondary, .badge")?.text()?.let { Regex("(20\\d{2})").find(it)?.groupValues?.get(1) } ?: ""
-            out.add(
-                MediaItem(
-                    id = url.hashCode(),
-                    title = title.trim(),
-                    subtitle = if (isSeries) "\u0645\u0633\u0644\u0633\u0644 ? Akwam" else "\u0641\u064a\u0644\u0645 ? Akwam",
-                    description = "\u0627\u0636\u063a\u0637 \u0644\u0639\u0631\u0636 \u0627\u0644\u062a\u0641\u0627\u0635\u064a\u0644.",
-                    imageUrl = imgUrl,
-                    backdropUrl = imgUrl,
-                    type = type,
-                    category = if (isSeries) "\u0645\u0633\u0644\u0633\u0644\u0627\u062a" else "\u0623\u0641\u0644\u0627\u0645",
-                    rating = 0.0,
-                    year = year,
-                    duration = "",
-                    streamUrl = "",
-                    pageUrl = url,
-                    source = name
-                )
-            )
+        if (out.isEmpty()) {
+            val dlUrl = if (baseUrl.endsWith("/download")) baseUrl else "$baseUrl/download"
+            val mirrorRegex = Regex("""(?i)(?:mixdrop|dood|streamruby|send\.cm|uqload|streamwish|byseraguci|vidhide|voe|hgcloud|mp4upload|vidmoly)""")
+            runCatching {
+                val dlDoc = fetchDoc(dlUrl, baseUrl)
+                dlDoc.select("a[href]").forEach { a ->
+                    val href = Http.fixUrl(a.attr("href"), dlUrl)
+                    if (href.startsWith("http") && mirrorRegex.containsMatchIn(href)) {
+                        out.addAll(Extractors.extract(href, baseUrl))
+                    }
+                }
+            }
         }
-        return out.distinctBy { it.pageUrl }
+
+        if (out.isEmpty()) {
+            val wv = WebViewResolver.resolveMediaUrl(watchUrl, baseUrl)
+            if (wv.isNotBlank()) out.add(StreamSource(wv, "Akwam WebView", watchUrl))
+        }
+        out.distinctBy { it.url }
     }
 
-    private fun baseFor(url: String): String = runCatching {
-        val u = java.net.URI(url)
-        "://"
-    }.getOrDefault(mainUrl)
+    private fun parseCards(doc: Document, base: String): List<MediaItem> {
+        return doc.select("div.entry-box").mapNotNull { box ->
+            val a = box.selectFirst("a.box, a") ?: return@mapNotNull null
+            val rawUrl = a.attr("href").trim()
+            if (rawUrl.isBlank() || rawUrl.contains("/games/") || rawUrl.contains("/programs/")) return@mapNotNull null
+            val pageUrl = Http.fixUrl(rawUrl, base)
+            val img = box.selectFirst("picture > img, img")
+            val title = img?.attr("alt")?.takeIf { it.isNotBlank() }
+                ?: img?.attr("title")?.takeIf { it.isNotBlank() }
+                ?: box.selectFirst("h3, .entry-title")?.text()?.trim()
+                ?: return@mapNotNull null
+            val poster = Http.fixUrl(img?.attr("data-src")?.takeIf { it.isNotBlank() } ?: img?.attr("src").orEmpty(), base)
+            val year = box.selectFirst(".badge-secondary, .badge")?.text()?.trim().orEmpty()
+            val isSeries = pageUrl.contains("/series/")
+            MediaItem(
+                id = pageUrl.hashCode(),
+                title = title,
+                subtitle = if (isSeries) "مسلسل • Akwam" else "فيلم • Akwam",
+                description = "اضغط لعرض التفاصيل والتشغيل.",
+                imageUrl = poster,
+                backdropUrl = poster,
+                type = if (isSeries) ContentType.SERIES else ContentType.MOVIE,
+                category = if (isSeries) "مسلسلات" else "أفلام",
+                rating = 0.0,
+                year = year,
+                duration = "",
+                pageUrl = pageUrl,
+                source = name
+            )
+        }.distinctBy { it.pageUrl }
+    }
 }

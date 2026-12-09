@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list
+    xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape
+            android:shape="rectangle">
+            <gradient
+                android:startColor="#FF0A1124"
+                android:endColor="#FF121A36"
+                android:angle="135.0">
+            </gradient>
+        </shape>
+    </item>
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/ic_placeholder_logo_padded">
+        </bitmap>
+    </item>
+</layer-list>

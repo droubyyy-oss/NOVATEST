@@ -96,7 +96,7 @@ class PlayerActivity : AppCompatActivity() {
                 }
             }
             override fun onPlayerError(error: PlaybackException) {
-                val msg = "فشل التشغيل: "
+                val msg = "فشل التشغيل: ${error.errorCodeName}"
                 binding.playerInfo.text = msg
                 binding.playerInfo.visibility = View.VISIBLE
                 Toast.makeText(this@PlayerActivity, msg, Toast.LENGTH_LONG).show()
@@ -112,8 +112,8 @@ class PlayerActivity : AppCompatActivity() {
             url.contains("arabseed", true) -> "https://arabseed.show/"
             url.contains("cima4u", true) -> "https://cima4u.mov/"
             url.contains("topcinema", true) -> "https://topcinema.cam/"
-            url.contains("ifilm", true) -> "https://ifilm.tv/"
-            else -> url.substringBefore("/", url).let { if (it.startsWith("http")) it else "https://google.com/" }
+            url.contains("ifilm", true) || url.contains("presstv", true) -> "https://ifilmtv.ir/"
+            else -> try { val u = Uri.parse(url); "${u.scheme}://${u.host}/" } catch (_: Exception) { "https://google.com/" }
         }
     }
 

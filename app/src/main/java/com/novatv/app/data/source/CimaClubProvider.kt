@@ -1,92 +1,187 @@
 package com.novatv.app.data.source
 
 import com.novatv.app.data.ContentType
+import com.novatv.app.data.EpisodeItem
 import com.novatv.app.data.HomeSection
 import com.novatv.app.data.MediaItem
+import com.novatv.app.data.StreamSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import java.net.URLEncoder
 
 class CimaClubProvider : ContentProvider {
     override val name = "CimaClub"
-    override val mainUrl = "https://ciimaclub.club"
-    private val hosts = listOf("https://ciimaclub.club", "https://ciimaclub.in", "https://cimaclub.cam")
+    override val mainUrl = "https://cimaclub.homes"
+    private val bases = listOf("https://cimaclub.homes", "https://ciimaclub.us", "https://cimaclub.top")
+
+    private suspend fun fetchDoc(url: String, referer: String = mainUrl): Document {
+        val res = Http.getResponse(url, referer = referer)
+        if (!Http.isCloudflareBlocked(res.code, res.text) && res.text.length > 200) return res.document
+        val wvHtml = WebViewResolver.fetchHtmlWithWebView(url, referer)
+        return Jsoup.parse(wvHtml.ifBlank { res.text }, url)
+    }
 
     override suspend fun getHomeSections(): List<HomeSection> = withContext(Dispatchers.IO) {
-        val doc = fetchAny(hosts.map { "/" } + hosts.map { "/category/افلام/" } + hosts.map { "/series/" }) ?: return@withContext emptyList()
-        val items = parseCards(doc)
-        val movies = items.filter { it.type == ContentType.MOVIE }.take(12)
-        val series = items.filter { it.type == ContentType.SERIES }.take(12)
-        buildList {
-            if (items.isNotEmpty()) add(HomeSection("CimaClub - الأحدث", items.take(12)))
-            if (movies.isNotEmpty()) add(HomeSection("CimaClub - أفلام", movies))
-            if (series.isNotEmpty()) add(HomeSection("CimaClub - مسلسلات", series))
+        for (base in bases) {
+            val sections = coroutineScope {
+                val pages = listOf(
+                    "$base/movies/" to "CimaClub - أحدث الأفلام",
+                    "$base/series/" to "CimaClub - أحدث المسلسلات",
+                    base to "CimaClub - الرئيسية"
+                )
+                pages.map { (u, title) ->
+                    async {
+                        val doc = runCatching { fetchDoc(u, base) }.getOrNull() ?: return@async null
+                        val items = doc.select(".Small--Box, .small--box, .MovieItem").mapNotNull { it.toMediaItem(base) }.distinctBy { it.pageUrl }.take(20)
+                        if (items.isNotEmpty()) HomeSection(title, items) else null
+                    }
+                }.awaitAll().filterNotNull()
+            }
+            if (sections.isNotEmpty()) return@withContext sections
         }
+        emptyList()
     }
 
     override suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val doc = fetchAny(hosts.map { "/?s=" } + hosts.map { "/search?s=" }) ?: return@withContext emptyList()
-        parseCards(doc).take(30)
+        for (base in bases) {
+            val doc = runCatching { fetchDoc("$base/search?s=$q", base) }.getOrNull() ?: continue
+            val list = doc.select(".Small--Box, .small--box, .MovieItem").mapNotNull { it.toMediaItem(base) }.distinctBy { it.pageUrl }.take(25)
+            if (list.isNotEmpty()) return@withContext list
+        }
+        emptyList()
     }
 
     override suspend fun loadDetails(item: MediaItem): MediaItem = withContext(Dispatchers.IO) {
-        val doc = fetchAny(listOf(item.pageUrl)) ?: return@withContext item
-        val title = doc.selectFirst("h1")?.text()?.trim().orEmpty().ifBlank { item.title }
-        val poster = metaImage(doc).ifBlank { item.imageUrl }
-        val desc = doc.selectFirst(".StoryMovieContent, .post-story, p")?.text()?.trim().orEmpty().ifBlank { item.description }
-        val watch = doc.selectFirst("a[href*='watch'], a[href*='play']")?.attr("href").orEmpty()
-        val eps = doc.select("a[href*='episode'], a[href*='حلقة']").map {
-            (it.text().trim().ifBlank { "حلقة" }) to Http.fixUrl(it.attr("href"), mainUrl)
-        }.filter { it.second.startsWith("http") }.distinctBy { it.second }
-        val chosen = Http.fixUrl(watch, mainUrl).ifBlank { eps.firstOrNull()?.second ?: item.streamUrl }
-        item.copy(title = title, imageUrl = poster, backdropUrl = poster, description = desc + if (eps.size > 1) "\n\nعدد الحلقات المكتشفة: " else "", streamUrl = chosen)
+        val url = item.pageUrl.ifBlank { return@withContext item }
+        val base = Http.baseOf(url)
+        val doc = runCatching { fetchDoc(url, base) }.getOrNull() ?: return@withContext item
+        val rawTitle = doc.selectFirst("h1, .TitleArea h1, .PageTitle")?.text()?.trim().orEmpty().ifBlank { item.title }
+        val title = cleanTitle(rawTitle).ifBlank { item.title }
+        val poster = Http.fixUrl(
+            doc.selectFirst(".Poster img, .image img, .Thumb img, .SingleContent img, .PostThumb img")?.let {
+                it.attr("data-src").ifBlank { it.attr("src") }
+            } ?: item.imageUrl,
+            base
+        ).ifBlank { item.imageUrl }
+        val desc = doc.selectFirst(".Story, .StoryArea, .description, .PostContent, .SinglePost p")?.text()?.trim().orEmpty().ifBlank { item.description }
+
+        val epContainer = doc.selectFirst(".allepcont, .Episodes--Seasons--Episodes")
+        if (epContainer != null) {
+            val eps = epContainer.select("a").mapNotNull { a ->
+                val h = a.attr("href").trim()
+                if (h.isBlank() || h.contains("/series/")) return@mapNotNull null
+                val epUrl = Http.fixUrl(h, base)
+                val epTitle = a.text().trim()
+                val epNum = Regex("""الحلقة\s*(\d+)""").find(epTitle)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+                EpisodeItem(epTitle.ifBlank { "الحلقة $epNum" }, epNum, 1, epUrl, poster)
+            }.distinctBy { it.pageUrl }.reversed()
+
+            return@withContext item.copy(
+                title = title, imageUrl = poster, backdropUrl = poster,
+                description = desc, type = ContentType.SERIES,
+                streamUrl = eps.firstOrNull()?.pageUrl ?: url, episodes = eps
+            )
+        }
+
+        val isSeries = rawTitle.contains("الحلقة") || url.contains("episode") || url.contains("/series/")
+        item.copy(
+            title = title, imageUrl = poster, backdropUrl = poster,
+            description = desc,
+            type = if (isSeries) ContentType.SERIES else ContentType.MOVIE,
+            streamUrl = url,
+            episodes = if (isSeries) listOf(EpisodeItem(rawTitle, 1, 1, url, poster)) else emptyList()
+        )
     }
 
-    override suspend fun loadStreamUrl(item: MediaItem): String = withContext(Dispatchers.IO) {
-        extractFromPage(item.streamUrl.ifBlank { item.pageUrl }, 0)
-    }
+    override suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> = withContext(Dispatchers.IO) {
+        val data = item.streamUrl.ifBlank { item.pageUrl }
+        if (data.isBlank()) return@withContext emptyList()
+        if (data.contains(".m3u8", true) || data.contains(".mp4", true)) {
+            return@withContext listOf(StreamSource(data, "CimaClub Direct", mainUrl))
+        }
 
-    private fun extractFromPage(url: String, depth: Int): String {
-        if (depth > 2 || url.isBlank()) return ""
-        val html = runCatching { Http.get(url, referer = mainUrl) }.getOrNull().orEmpty()
-        if (html.isBlank()) return ""
-        Http.extractDirectMedia(html).let { if (it.isNotBlank()) return it }
-        val doc = runCatching { Jsoup.parse(html, url) }.getOrNull() ?: return ""
-        val links = doc.select("iframe[src], iframe[data-src], source[src], a[href]").map {
-            Http.fixUrl(it.attr("src").ifBlank { it.attr("data-src") }.ifBlank { it.attr("href") }, url)
-        }.filter { it.startsWith("http") }
-        for (c in links) {
-            val d = Http.extractDirectMedia(c)
-            if (d.isNotBlank()) return d
-            if ((c.contains("watch") || c.contains("embed") || c.contains("play")) && c != url) {
-                val n = runCatching { extractFromPage(c, depth + 1) }.getOrNull().orEmpty()
-                if (n.isNotBlank()) return n
+        val base = Http.baseOf(data)
+        val doc = runCatching { fetchDoc(data, base) }.getOrNull() ?: return@withContext emptyList()
+        val watchBtn = doc.select("a[href*='/watch'], a.watch, a.watch-btn, a:contains(مشاهدة وتحميل)").firstOrNull {
+            val h = it.attr("href")
+            h.isNotBlank() && !h.startsWith("javascript") && !h.contains("/views") && !h.contains("/series/") && h != "$base/"
+        }
+        val watchUrl = if (watchBtn != null) Http.fixUrl(watchBtn.attr("href"), base)
+        else if (data.endsWith("/watch") || data.endsWith("/watch/")) data
+        else "${data.trimEnd('/')}/watch"
+
+        val watchDoc = if (watchUrl != data) runCatching { fetchDoc(watchUrl, data) }.getOrDefault(doc) else doc
+        val out = mutableListOf<StreamSource>()
+
+        val candidates = mutableListOf<String>()
+        watchDoc.select("#watch li, .ServersList li").forEach { li ->
+            val u = li.attr("data-watch").ifBlank { li.attr("data-source") }.ifBlank { li.attr("data-url") }.trim()
+            if (u.isNotBlank()) candidates.add(Http.fixUrl(u, base))
+        }
+        watchDoc.select("iframe[src]").forEach { ifr ->
+            val u = Http.fixUrl(ifr.attr("src"), watchUrl)
+            if (u.startsWith("http")) candidates.add(u)
+        }
+        listOf(doc, watchDoc).forEach { d ->
+            d.select(".DownloadArea a[href], .download-area a[href], .downloads a[href], .ServersList.Download a[href]").forEach { a ->
+                val h = Http.fixUrl(a.attr("href"), base)
+                if (h.startsWith("http")) candidates.add(h)
             }
         }
-        return ""
+
+        for (c in candidates.distinct()) {
+            out.addAll(Extractors.extract(c, watchUrl))
+        }
+
+        if (out.isEmpty()) {
+            val wv = WebViewResolver.resolveMediaUrl(watchUrl, data)
+            if (wv.isNotBlank()) out.add(StreamSource(wv, "CimaClub WebView", watchUrl))
+        }
+        out.distinctBy { it.url }
     }
 
-    private fun fetchAny(urls: List<String>): Document? {
-        for (u in urls) {
-            val d = runCatching { Http.getDoc(u, referer = mainUrl) }.getOrNull() ?: continue
-            if (d.text().length > 100 && !d.text().contains("Just a moment", true)) return d
-        }
-        return null
+    private fun Element.toMediaItem(base: String): MediaItem? {
+        val a = selectFirst("a") ?: return null
+        val href = Http.fixUrl(a.attr("href"), base)
+        if (!href.startsWith("http")) return null
+        val rawTitle = selectFirst("h2, .inner--title h2, .title")?.text()?.trim() ?: return null
+        val title = cleanTitle(rawTitle).ifBlank { rawTitle }
+        val poster = Http.fixUrl(selectFirst("img")?.let { it.attr("data-src").ifBlank { it.attr("src") } }.orEmpty(), base)
+        val cat = selectFirst(".category, .cat")?.text().orEmpty()
+        val isSeries = href.contains("/series/") || rawTitle.contains("مسلسل") || rawTitle.contains("الحلقة")
+        val isAnime = cat.contains("انمي") || rawTitle.contains("انمي") || href.contains("anime")
+        return MediaItem(
+            id = href.hashCode(),
+            title = title,
+            subtitle = if (isSeries) "مسلسل • CimaClub" else "فيلم • CimaClub",
+            description = "اضغط لعرض التفاصيل والتشغيل.",
+            imageUrl = poster,
+            backdropUrl = poster,
+            type = when {
+                isAnime -> ContentType.KIDS
+                isSeries -> ContentType.SERIES
+                else -> ContentType.MOVIE
+            },
+            category = if (isSeries) "مسلسلات" else "أفلام",
+            rating = 0.0,
+            year = Regex("""(20\d{2}|19\d{2})""").find(rawTitle)?.value.orEmpty(),
+            duration = "",
+            pageUrl = href,
+            source = name
+        )
     }
-    private fun metaImage(doc: Document): String = Http.fixUrl(doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty().ifBlank { doc.selectFirst("img[data-src]")?.attr("data-src").orEmpty().ifBlank { doc.selectFirst("img")?.attr("src").orEmpty() } }, mainUrl)
-    private fun parseCards(doc: Document): List<MediaItem> {
-        return doc.select("a[href]").mapNotNull { a ->
-            val href = Http.fixUrl(a.attr("href"), mainUrl)
-            if (!href.contains("ciimaclub") && !href.contains("cimaclub")) return@mapNotNull null
-            if (!(href.contains("film") || href.contains("movie") || href.contains("series") || href.contains("episode") || href.contains("مسلسل"))) return@mapNotNull null
-            val title = a.attr("title").ifBlank { a.text() }.trim()
-            if (title.length < 3) return@mapNotNull null
-            val img = Http.fixUrl(a.selectFirst("img")?.attr("data-src").orEmpty().ifBlank { a.selectFirst("img")?.attr("src").orEmpty() }, mainUrl)
-            val isSeries = href.contains("series") || href.contains("episode") || title.contains("مسلسل")
-            MediaItem(id = href.hashCode(), title = title.replace(Regex("\\s+"), " "), subtitle = if (isSeries) "مسلسل • CimaClub" else "فيلم • CimaClub", description = "اضغط لعرض التفاصيل.", imageUrl = img, backdropUrl = img, type = if (isSeries) ContentType.SERIES else ContentType.MOVIE, category = if (isSeries) "مسلسلات" else "أفلام", rating = 0.0, year = Regex("(20\\d{2})").find(title)?.value ?: "", duration = "", streamUrl = "", pageUrl = href, source = name)
-        }.distinctBy { it.pageUrl }
-    }
+
+    private fun cleanTitle(title: String): String =
+        title.replace(Regex("""الحلقة\s*\d+"""), "")
+            .replace(Regex("""الموسم\s*\d+"""), "")
+            .replace(Regex("""\(.*?\)"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
 }

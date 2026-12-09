@@ -3,26 +3,25 @@ package com.novatv.app.ui
 import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
-import com.novatv.app.ui.mobile.MainMobileActivity
-import com.novatv.app.ui.tv.MainTvActivity
-import com.novatv.app.util.DeviceUtils
+import com.novatv.app.databinding.ActivitySplashBinding
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class SplashActivity : AppCompatActivity() {
+    private lateinit var b: ActivitySplashBinding
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
         super.onCreate(savedInstanceState)
+        b = ActivitySplashBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        b.splashContainer.animate().alpha(1f).setDuration(450L).start()
+
         lifecycleScope.launch {
-            delay(900)
-            val next = if (DeviceUtils.isTv(this@SplashActivity)) {
-                Intent(this@SplashActivity, MainTvActivity::class.java)
-            } else {
-                Intent(this@SplashActivity, MainMobileActivity::class.java)
-            }
-            startActivity(next)
+            b.tvLoadingStatus.text = "جاري تجهيز الواجهة والمصادر..."
+            delay(850L)
+            startActivity(Intent(this@SplashActivity, MainActivity::class.java))
             finish()
         }
     }

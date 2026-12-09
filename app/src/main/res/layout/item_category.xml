@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:id="@+id/categoryItemRoot"
+    android:background="@drawable/bg_category_normal"
+    android:focusable="true"
+    android:clickable="true"
+    android:layout_width="match_parent"
+    android:layout_height="@dimen/live_category_item_height"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp">
+    <TextView
+        android:textSize="11sp"
+        android:textColor="#FFE2E8F0"
+        android:ellipsize="end"
+        android:gravity="center_vertical|start"
+        android:id="@+id/tvCategoryName"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:text="اسم الفئة"
+        android:maxLines="1"
+        android:layout_weight="1.0"
+        android:fontFamily="@font/meme">
+    </TextView>
+    <TextView
+        android:textSize="10.50sp"
+        android:textColor="#FF94A3B8"
+        android:gravity="center_vertical|end"
+        android:id="@+id/tvCategoryCount"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="0"
+        android:fontFamily="@font/meme"
+        android:layout_marginStart="6dp">
+    </TextView>
+</LinearLayout>

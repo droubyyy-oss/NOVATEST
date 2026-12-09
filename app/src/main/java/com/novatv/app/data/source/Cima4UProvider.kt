@@ -1,100 +1,204 @@
 package com.novatv.app.data.source
 
 import com.novatv.app.data.ContentType
+import com.novatv.app.data.EpisodeItem
 import com.novatv.app.data.HomeSection
 import com.novatv.app.data.MediaItem
+import com.novatv.app.data.StreamSource
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 class Cima4UProvider : ContentProvider {
     override val name = "Cima4U"
-    override val mainUrl = "https://cima4u.mov"
-    private val hosts = listOf("https://cima4u.mov", "https://cima4u.actor", "https://cima4u.cam", "https://cima4u.tv")
+    override val mainUrl = "https://cimafu.live"
+    private val bases = listOf("https://cimafu.live", "https://cima4u.mov", "https://cima4u.info")
+
+    private suspend fun fetchDoc(url: String, referer: String = "$mainUrl/"): Document {
+        val res = Http.getResponse(url, referer = referer)
+        if (!Http.isCloudflareBlocked(res.code, res.text) && res.text.length > 200) return res.document
+        val wvHtml = WebViewResolver.fetchHtmlWithWebView(url, referer)
+        return Jsoup.parse(wvHtml.ifBlank { res.text }, url)
+    }
 
     override suspend fun getHomeSections(): List<HomeSection> = withContext(Dispatchers.IO) {
-        val doc = fetchAny(hosts.map { "/" } + hosts.map { "/category/افلام/" } + hosts.map { "/category/مسلسلات/" }) ?: return@withContext emptyList()
-        val items = parseCards(doc)
-        val movies = items.filter { it.type == ContentType.MOVIE }.take(12)
-        val series = items.filter { it.type == ContentType.SERIES }.take(12)
-        buildList {
-            if (items.isNotEmpty()) add(HomeSection("Cima4U - الأحدث", items.take(12)))
-            if (movies.isNotEmpty()) add(HomeSection("Cima4U - أفلام", movies))
-            if (series.isNotEmpty()) add(HomeSection("Cima4U - مسلسلات", series))
+        for (base in bases) {
+            val sections = coroutineScope {
+                val urls = listOf(
+                    base to "Cima4U - جديد السينما",
+                    "$base/category/افلام-اجنبي/" to "Cima4U - أفلام أجنبي",
+                    "$base/category/افلام-انمي/" to "Cima4U - أفلام أنمي",
+                    "$base/category/مسلسلات-اجنبي/" to "Cima4U - مسلسلات أجنبي",
+                    "$base/category/مسلسلات-انمي/" to "Cima4U - مسلسلات أنمي"
+                )
+                urls.map { (u, title) ->
+                    async {
+                        val doc = runCatching { fetchDoc(u, "$base/") }.getOrNull() ?: return@async null
+                        val items = parseGrid(doc, base).take(20)
+                        if (items.isNotEmpty()) HomeSection(title, items) else null
+                    }
+                }.awaitAll().filterNotNull()
+            }
+            if (sections.isNotEmpty()) return@withContext sections
         }
+        emptyList()
     }
 
     override suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(query.trim(), "UTF-8")
-        val doc = fetchAny(hosts.map { "/?s=" }) ?: return@withContext emptyList()
-        parseCards(doc).take(30)
+        for (base in bases) {
+            val doc = runCatching { fetchDoc("$base/?s=$q", "$base/") }.getOrNull() ?: continue
+            val list = parseGrid(doc, base).take(25)
+            if (list.isNotEmpty()) return@withContext list
+        }
+        emptyList()
     }
 
     override suspend fun loadDetails(item: MediaItem): MediaItem = withContext(Dispatchers.IO) {
-        val doc = fetchAny(listOf(item.pageUrl)) ?: return@withContext item
-        val title = doc.selectFirst("h1, .Title, .post-title")?.text()?.trim().orEmpty().ifBlank { item.title }
-        val poster = metaImage(doc).ifBlank { item.imageUrl }
-        val desc = doc.selectFirst(".Story, .story, .post-story, p")?.text()?.trim().orEmpty().ifBlank { item.description }
-        val watch = doc.selectFirst("a[href*='watch'], a[href*='play'], .watch a")?.attr("href").orEmpty()
-        val eps = doc.select("a[href*='episode'], a[href*='حلقة'], .episodes a").map {
-            (it.text().trim().ifBlank { "حلقة" }) to Http.fixUrl(it.attr("href"), mainUrl)
-        }.filter { it.second.startsWith("http") }.distinctBy { it.second }
-        val chosen = Http.fixUrl(watch, mainUrl).ifBlank { eps.firstOrNull()?.second ?: item.streamUrl }
-        val note = if (eps.size > 1) "\n\nعدد الحلقات المكتشفة:  (سيتم تشغيل الأول حالياً)." else ""
-        item.copy(title = title, imageUrl = poster, backdropUrl = poster, description = desc + note, streamUrl = chosen)
+        val rawUrl = item.pageUrl.ifBlank { return@withContext item }
+        val base = Http.baseOf(rawUrl)
+        val seriesUrl = rawUrl.replace(Regex("""(الحلقة|%d8%a7%d9%84%d8%ad%d9%84%d9%82%d8%a9)[^/\d]*?\d+.*"""), "")
+            .let { if (it.endsWith("/")) it else "$it/" }
+        val doc = runCatching { fetchDoc(seriesUrl, "$base/") }.getOrNull() ?: return@withContext item
+
+        val rawTitle = (doc.selectFirst(".SingleContent h1, h1.Title, .PageTitle h1, .Title")?.ownText()?.trim()
+            ?: doc.selectFirst("meta[property='og:title']")?.attr("content")?.trim()
+            ?: doc.title()).trim()
+        val title = rawTitle
+            .replace(Regex("مشاهدة|تحميل|فيلم|مسلسل|انمي|مترجم|مدبلج|كامل|اون لاين"), "")
+            .replace("Cima4u", "", ignoreCase = true)
+            .replace(Regex("""(\s-)+$"""), "").trim().ifBlank { item.title }
+
+        val poster = Http.fixUrl(
+            doc.selectFirst(".SinglePoster img, .Thumb img, figure img")?.let {
+                it.attr("data-image").ifBlank { it.attr("data-src") }.ifBlank { it.attr("src") }
+            } ?: item.imageUrl,
+            base
+        ).ifBlank { item.imageUrl }
+
+        val desc = doc.selectFirst(".Story, .story, div[class*=story], p")?.text()?.trim().orEmpty().ifBlank { item.description }
+        val year = Regex("""(19|20)\d{2}""").find(doc.text())?.value ?: item.year
+
+        val episodes = doc.select("#related a, div#related a").mapNotNull { el ->
+            val href = el.attr("href").trim().takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val epUrl = Http.fixUrl(href, base)
+            val txt = normalizeArabicNumbers(el.text())
+            val epNum = extractEpNumber(txt) ?: extractEpNumber(epUrl) ?: return@mapNotNull null
+            val sNum = extractSeasonNumber(txt) ?: extractSeasonNumber(epUrl) ?: 1
+            EpisodeItem("الحلقة $epNum", epNum, sNum, epUrl, poster)
+        }.distinctBy { "${it.seasonNumber}-${it.episodeNumber}" }
+            .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+
+        val isSeries = episodes.isNotEmpty() || doc.selectFirst("ul.insert_ep, ul.Episodes, div.Episodes") != null || seriesUrl.contains("مسلسل")
+        item.copy(
+            title = title, imageUrl = poster, backdropUrl = poster,
+            description = desc, year = year,
+            type = if (isSeries) ContentType.SERIES else ContentType.MOVIE,
+            streamUrl = episodes.firstOrNull()?.pageUrl ?: rawUrl,
+            episodes = episodes
+        )
     }
 
-    override suspend fun loadStreamUrl(item: MediaItem): String = withContext(Dispatchers.IO) {
-        val page = item.streamUrl.ifBlank { item.pageUrl }
-        extractFromPage(page, 0)
-    }
+    override suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> = withContext(Dispatchers.IO) {
+        val data = item.streamUrl.ifBlank { item.pageUrl }
+        if (data.isBlank()) return@withContext emptyList()
+        if (data.contains(".m3u8", true) || data.contains(".mp4", true)) {
+            return@withContext listOf(StreamSource(data, "Cima4U Direct", mainUrl))
+        }
 
-    private fun extractFromPage(url: String, depth: Int): String {
-        if (depth > 2 || url.isBlank()) return ""
-        val html = runCatching { Http.get(url, referer = mainUrl) }.getOrNull().orEmpty()
-        if (html.isBlank()) return ""
-        Http.extractDirectMedia(html).let { if (it.isNotBlank()) return it }
-        val doc = runCatching { Jsoup.parse(html, url) }.getOrNull() ?: return ""
-        val links = doc.select("iframe[src], iframe[data-src], source[src], a[href]").map {
-            Http.fixUrl(it.attr("src").ifBlank { it.attr("data-src") }.ifBlank { it.attr("href") }, url)
-        }.filter { it.startsWith("http") }
-        for (c in links) {
-            val d = Http.extractDirectMedia(c)
-            if (d.isNotBlank()) return d
-            if ((c.contains("watch") || c.contains("embed") || c.contains("play") || c.contains("vid")) && c != url) {
-                val nested = runCatching { extractFromPage(c, depth + 1) }.getOrNull().orEmpty()
-                if (nested.isNotBlank()) return nested
+        val base = Http.baseOf(data)
+        val clean = data.replace(Regex("/+"), "/").replace("https:/", "https://").replace("http:/", "http://")
+        val watchUrl = if (clean.contains("/watch")) {
+            if (clean.endsWith("/")) clean else "$clean/"
+        } else "${clean.trimEnd('/')}/watch/"
+
+        val doc = runCatching { fetchDoc(watchUrl, "$base/") }.getOrNull()
+            ?: runCatching { fetchDoc(data, "$base/") }.getOrNull()
+            ?: return@withContext emptyList()
+
+        val rawLinks = mutableListOf<String>()
+        doc.select("iframe[src]").forEach { rawLinks.add(it.attr("src")) }
+        doc.select(".serversWatchSide li, .serversList li, [data-url], [data-src], [data-link]").forEach { li ->
+            rawLinks.add(li.attr("data-url").ifBlank { li.attr("data-link") }.ifBlank { li.attr("data-src") })
+        }
+        doc.select(".DownloadServers a, a.DownloadLink, a[href*='dood'], a[href*='streamtape'], a[href*='filemoon'], a[href*='lulustream']")
+            .forEach { a ->
+                val h = a.attr("href")
+                if (!h.contains("midgerelativelyhoax")) rawLinks.add(h)
             }
+
+        val out = mutableListOf<StreamSource>()
+        for (raw in rawLinks.distinct()) {
+            var u = raw.trim()
+            if (u.isBlank() || u.startsWith("javascript")) continue
+            if (u.contains("/watch/?url=")) u = u.substringAfter("url=")
+            if (u.contains("%3A%2F%2F") || u.contains("%2F")) {
+                u = runCatching { URLDecoder.decode(u, "UTF-8") }.getOrDefault(u)
+            }
+            u = Http.fixUrl(u, watchUrl)
+            if (u.startsWith("http")) out.addAll(Extractors.extract(u, watchUrl))
         }
-        return ""
-    }
 
-    private fun fetchAny(urls: List<String>): Document? {
-        for (u in urls) {
-            val d = runCatching { Http.getDoc(u, referer = mainUrl) }.getOrNull() ?: continue
-            if (d.text().length > 100 && !d.text().contains("Just a moment", true)) return d
+        if (out.isEmpty()) {
+            val wv = WebViewResolver.resolveMediaUrl(watchUrl, data)
+            if (wv.isNotBlank()) out.add(StreamSource(wv, "Cima4U WebView", watchUrl))
         }
-        return null
+        out.distinctBy { it.url }
     }
 
-    private fun metaImage(doc: Document): String = Http.fixUrl(doc.selectFirst("meta[property=og:image]")?.attr("content").orEmpty().ifBlank {
-        doc.selectFirst("img[data-src]")?.attr("data-src").orEmpty().ifBlank { doc.selectFirst("img")?.attr("src").orEmpty() }
-    }, mainUrl)
-
-    private fun parseCards(doc: Document): List<MediaItem> {
-        return doc.select("a[href]").mapNotNull { a ->
-            val href = Http.fixUrl(a.attr("href"), mainUrl)
-            if (!hosts.any { href.startsWith(it) || href.contains("cima4u") }) return@mapNotNull null
-            if (!(href.contains("movie") || href.contains("series") || href.contains("film") || href.contains("مسلسل") || href.contains("%d9"))) return@mapNotNull null
-            val title = a.attr("title").ifBlank { a.text() }.trim()
-            if (title.length < 3 || title.contains("الرئيسية")) return@mapNotNull null
-            val img = Http.fixUrl(a.selectFirst("img")?.attr("data-src").orEmpty().ifBlank { a.selectFirst("img")?.attr("src").orEmpty() }, mainUrl)
-            val isSeries = href.contains("series") || href.contains("مسلسل") || title.contains("مسلسل")
-            MediaItem(id = href.hashCode(), title = title.replace(Regex("\\s+"), " "), subtitle = if (isSeries) "مسلسل • Cima4U" else "فيلم • Cima4U",
-                description = "اضغط لعرض التفاصيل.", imageUrl = img, backdropUrl = img, type = if (isSeries) ContentType.SERIES else ContentType.MOVIE,
-                category = if (isSeries) "مسلسلات" else "أفلام", rating = 0.0, year = Regex("(20\\d{2})").find(title)?.value ?: "", duration = "", streamUrl = "", pageUrl = href, source = name)
-        }.distinctBy { it.pageUrl }
+    private fun parseGrid(doc: Document, base: String): List<MediaItem> {
+        return doc.select("li.MovieBlock, a[href*=\"مشاهدة-\"], a[href*=\"%d9%85%d8%b4%d8%a7%d9%87%d8%a9\"]")
+            .mapNotNull { it.toMediaItem(base) }.distinctBy { it.pageUrl }
     }
+
+    private fun Element.toMediaItem(base: String): MediaItem? {
+        val a = if (tagName() == "a") this else selectFirst("a") ?: return null
+        val href = Http.fixUrl(a.attr("href"), base)
+        if (!href.startsWith("http") || href == base) return null
+        var title = selectFirst(".BoxTitle, .Title")?.ownText()?.trim().orEmpty()
+        if (title.isBlank() || title.equals("Cima4u", true)) title = a.attr("title").trim()
+        if (title.isBlank() || title.equals("Cima4u", true)) title = selectFirst("img")?.attr("alt")?.trim().orEmpty()
+        if (title.isBlank() || title.equals("Cima4u", true)) return null
+        val poster = Http.fixUrl(
+            selectFirst("img")?.let {
+                it.attr("data-image").ifBlank { it.attr("data-src") }.ifBlank { it.attr("lazy-src") }.ifBlank { it.attr("src") }
+            }.orEmpty(),
+            base
+        )
+        val isSeries = selectFirst("ul.Episodes, ul.insert_ep, div.Episodes") != null ||
+            href.contains("-الحلقة-") || href.contains("%d8%a7%d9%84%d8%ad%d9%84%d9%82%d8%a9-") || href.contains("مسلسل")
+        return MediaItem(
+            id = href.hashCode(),
+            title = title,
+            subtitle = if (isSeries) "مسلسل • Cima4U" else "فيلم • Cima4U",
+            description = "اضغط لعرض التفاصيل والتشغيل.",
+            imageUrl = poster,
+            backdropUrl = poster,
+            type = if (isSeries) ContentType.SERIES else ContentType.MOVIE,
+            category = if (isSeries) "مسلسلات" else "أفلام",
+            rating = 0.0,
+            year = Regex("""(20\d{2}|19\d{2})""").find(title)?.value.orEmpty(),
+            duration = "",
+            pageUrl = href,
+            source = name
+        )
+    }
+
+    private fun normalizeArabicNumbers(s: String): String {
+        val map = mapOf('٠' to '0', '١' to '1', '٢' to '2', '٣' to '3', '٤' to '4', '٥' to '5', '٦' to '6', '٧' to '7', '٨' to '8', '٩' to '9')
+        return s.map { map[it] ?: it }.joinToString("")
+    }
+
+    private fun extractEpNumber(t: String): Int? =
+        Regex("""(?:الحلقة|episode|ep)\s*[:\-]?\s*(\d{1,4})""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)?.toIntOrNull()
+
+    private fun extractSeasonNumber(t: String): Int? =
+        Regex("""(?:الموسم|season|s)\s*[:\-]?\s*(\d{1,3})""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)?.toIntOrNull()
 }

@@ -1,47 +1,111 @@
-package com.novatv.app.data.source
+﻿package com.novatv.app.data.source
 
+import com.novatv.app.data.ContentType
 import com.novatv.app.data.HomeSection
 import com.novatv.app.data.MediaItem
+import com.novatv.app.data.StreamSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 
 object Repo {
-    private val providers: List<ContentProvider> = listOf(
+    val providers: List<ContentProvider> = listOf(
         ShoffreeProvider(),
-        AkwamProvider(),
         ArabSeedProvider(),
         Cima4UProvider(),
         CimaClubProvider(),
         TopCinemaProvider(),
-        IFilmTvProvider("iFilmTV (AR)", "https://ar.ifilmtv.ir", "iFilmTV Arabic"),
-        IFilmTvProvider("iFilmTV (EN)", "https://en.ifilmtv.ir", "iFilmTV English"),
+        IFilmTvProvider(\"iFilmTV (AR)\", \"https://ar.ifilmtv.ir\", \"iFilmTV العربية\"),
+        IFilmTvProvider(\"iFilmTV (EN)\", \"https://en.ifilmtv.ir\", \"iFilmTV English\"),
+        AkwamProvider()
     )
+
+    @Volatile private var cachedSections: List<HomeSection>? = null
 
     fun providerNames(): List<String> = providers.map { it.name }
 
-    suspend fun homeSections(): List<HomeSection> {
-        val out = mutableListOf<HomeSection>()
-        for (p in providers) {
-            runCatching { out.addAll(p.getHomeSections()) }
-        }
-        return out
+    fun clearCache() {
+        cachedSections = null
     }
 
-    suspend fun search(query: String): List<MediaItem> {
-        val q = query.trim()
-        if (q.isBlank()) return emptyList()
-        val out = mutableListOf<MediaItem>()
-        for (p in providers) {
-            runCatching { out.addAll(p.search(q)) }
+    suspend fun homeSections(forceRefresh: Boolean = false): List<HomeSection> = withContext(Dispatchers.IO) {
+        if (!forceRefresh) {
+            cachedSections?.let { if (it.isNotEmpty()) return@withContext it }
         }
-        return out.distinctBy { it.pageUrl.ifBlank { it.title + it.source } }
+        val sections = coroutineScope {
+            val vod = providers.map { p ->
+                async { runCatching { p.getHomeSections() }.getOrDefault(emptyList()) }
+            }
+            val live = async { runCatching { LiveTvProvider.sections() }.getOrDefault(emptyList()) }
+            (vod.awaitAll().flatten() + live.await())
+        }.filter { it.items.isNotEmpty() }
+        if (sections.isNotEmpty()) cachedSections = sections
+        sections
+    }
+
+    suspend fun liveSections(): List<HomeSection> = withContext(Dispatchers.IO) {
+        runCatching { LiveTvProvider.sections() }.getOrDefault(emptyList())
+    }
+
+    suspend fun getMoviesBySource(forceRefresh: Boolean = false): Map<String, List<MediaItem>> {
+        val sections = homeSections(forceRefresh)
+        val grouped = linkedMapOf<String, MutableList<MediaItem>>()
+        for (sec in sections) {
+            for (item in sec.items) {
+                if (item.type == ContentType.MOVIE || item.type == ContentType.KIDS) {
+                    grouped.getOrPut(item.source) { mutableListOf() }.add(item)
+                }
+            }
+        }
+        return grouped.mapValues { (_, list) -> list.distinctBy { it.pageUrl.ifBlank { it.title } } }
+    }
+
+    suspend fun getSeriesBySource(forceRefresh: Boolean = false): Map<String, List<MediaItem>> {
+        val sections = homeSections(forceRefresh)
+        val grouped = linkedMapOf<String, MutableList<MediaItem>>()
+        for (sec in sections) {
+            for (item in sec.items) {
+                if (item.type == ContentType.SERIES) {
+                    grouped.getOrPut(item.source) { mutableListOf() }.add(item)
+                }
+            }
+        }
+        return grouped.mapValues { (_, list) -> list.distinctBy { it.pageUrl.ifBlank { it.title } } }
+    }
+
+    suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {
+        val q = query.trim()
+        if (q.isBlank()) return@withContext emptyList()
+        coroutineScope {
+            val vodDef = providers.map { p ->
+                async { runCatching { p.search(q) }.getOrDefault(emptyList()) }
+            }
+            val liveDef = async { runCatching { LiveTvProvider.search(q) }.getOrDefault(emptyList()) }
+            val all = vodDef.awaitAll().flatten() + liveDef.await()
+            all.distinctBy { it.pageUrl.ifBlank { \"{it.source}:{it.title}\" } }
+        }
     }
 
     suspend fun loadDetails(item: MediaItem): MediaItem {
+        if (item.type == ContentType.LIVE) return item
         val p = providers.firstOrNull { it.name == item.source } ?: return item
         return runCatching { p.loadDetails(item) }.getOrDefault(item)
     }
 
-    suspend fun loadStreamUrl(item: MediaItem): String {
-        val p = providers.firstOrNull { it.name == item.source } ?: return item.streamUrl
-        return runCatching { p.loadStreamUrl(item) }.getOrDefault(item.streamUrl)
+    suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> {
+        if (item.type == ContentType.LIVE && item.streamUrl.isNotBlank()) {
+            return listOf(StreamSource(item.streamUrl, item.title, \"\"))
+        }
+        val p = providers.firstOrNull { it.name == item.source }
+        val links = if (p != null) runCatching { p.loadStreamLinks(item) }.getOrDefault(emptyList()) else emptyList()
+        if (links.isNotEmpty()) return links
+        if (item.streamUrl.isNotBlank() && (item.streamUrl.contains(\".m3u8\", true) || item.streamUrl.contains(\".mp4\", true) || item.streamUrl.contains(\".mpd\", true))) {
+            return listOf(StreamSource(item.streamUrl, \"Direct\", \"\"))
+        }
+        return emptyList()
     }
+
+    suspend fun loadStreamUrl(item: MediaItem): String = loadStreamLinks(item).firstOrNull()?.url.orEmpty()
 }

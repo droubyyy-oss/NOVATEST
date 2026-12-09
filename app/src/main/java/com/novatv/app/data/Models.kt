@@ -6,6 +6,24 @@ import kotlinx.parcelize.Parcelize
 enum class ContentType { MOVIE, SERIES, LIVE, SPORT, KIDS }
 
 @Parcelize
+data class StreamSource(
+    val url: String,
+    val label: String,
+    val referer: String = "",
+    val headers: Map<String, String> = emptyMap(),
+    val isHls: Boolean = url.contains(".m3u8", ignoreCase = true)
+) : Parcelable
+
+@Parcelize
+data class EpisodeItem(
+    val title: String,
+    val episodeNumber: Int,
+    val seasonNumber: Int = 1,
+    val pageUrl: String,
+    val posterUrl: String = ""
+) : Parcelable
+
+@Parcelize
 data class MediaItem(
     val id: Int,
     val title: String,
@@ -21,7 +39,9 @@ data class MediaItem(
     val streamUrl: String = "",
     val featured: Boolean = false,
     val pageUrl: String = "",
-    val source: String = ""
+    val source: String = "",
+    val episodes: List<EpisodeItem> = emptyList(),
+    val streams: List<StreamSource> = emptyList()
 ) : Parcelable
 
 data class Category(

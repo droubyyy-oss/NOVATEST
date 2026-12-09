@@ -16,8 +16,8 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.btnBackSettings.setOnClickListener { finish() }
 
-        binding.txtVersion.text = "الإصدار  ()"
-        binding.txtSources.text = "المصادر المفعّلة حالياً: " + Repo.providerNames().joinToString("، ") + "\n(قيد الإضافة: ArabSeed, Cima4U, CimaClub, TopCinema, iFilmTV AR/EN)"
+        binding.txtVersion.text = "الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        binding.txtSources.text = "المصادر المفعّلة حالياً: " + Repo.providerNames().joinToString(" • ") + "\n\nيشمل أيضاً: البث المباشر (LiveTV) + ArabSeed + Cima4U + CimaClub + TopCinema + iFilmTV AR/EN + Shoofree + Akwam"
 
         binding.switchVpn.isChecked = AppConfig.isDohEnabled(this)
         binding.switchVpn.setOnCheckedChangeListener { _, checked ->

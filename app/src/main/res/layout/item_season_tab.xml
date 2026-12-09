@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:gravity="center"
+    android:orientation="vertical"
+    android:id="@+id/seasonTabRoot"
+    android:background="@drawable/bg_pill_button"
+    android:focusable="true"
+    android:clickable="true"
+    android:layout_width="wrap_content"
+    android:layout_height="38dp"
+    android:paddingStart="18dp"
+    android:paddingEnd="18dp"
+    android:layout_marginEnd="10dp">
+    <TextView
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:textColor="#FFFFFFFF"
+        android:id="@+id/tvSeasonName"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="الموسم 1"
+        android:fontFamily="@font/meme">
+    </TextView>
+    <View
+        android:id="@+id/seasonIndicator"
+        android:background="#FFE50914"
+        android:visibility="gone"
+        android:layout_width="22dp"
+        android:layout_height="3dp"
+        android:layout_marginTop="2dp">
+    </View>
+</LinearLayout>
