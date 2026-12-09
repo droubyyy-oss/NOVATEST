@@ -6,7 +6,13 @@ import com.novatv.app.data.MediaItem
 object Repo {
     private val providers: List<ContentProvider> = listOf(
         ShoffreeProvider(),
-        AkwamProvider()
+        AkwamProvider(),
+        ArabSeedProvider(),
+        Cima4UProvider(),
+        CimaClubProvider(),
+        TopCinemaProvider(),
+        IFilmTvProvider("iFilmTV (AR)", "https://ar.ifilmtv.ir", "iFilmTV Arabic"),
+        IFilmTvProvider("iFilmTV (EN)", "https://en.ifilmtv.ir", "iFilmTV English"),
     )
 
     fun providerNames(): List<String> = providers.map { it.name }

@@ -53,12 +53,16 @@ class MainMobileActivity : AppCompatActivity() {
             val sections = runCatching { Repo.homeSections() }.getOrDefault(emptyList())
             loadedSections = sections
             val featured = sections.flatMap { it.items }.filter { it.imageUrl.isNotBlank() }.take(5)
-            if (featured.isNotEmpty()) setupHero(featured) else setupHero(MockData.featured)
+            if (featured.isNotEmpty()) {
+                setupHero(featured)
+            } else {
+                binding.heroPager.adapter = HeroAdapter(MockData.featured) { openDetails(it) }
+            }
             if (sections.isNotEmpty()) {
                 setupSections(sections)
             } else {
-                setupSections(MockData.homeSections())
-                Toast.makeText(this@MainMobileActivity, "\u062a\u0639\u0630\u0631 \u062a\u062d\u0645\u064a\u0644 \u0627\u0644\u0645\u0635\u0627\u062f\u0631 \u062d\u0627\u0644\u064a\u0627\u064b\u060c \u062a\u0645 \u0639\u0631\u0636 \u0645\u062d\u062a\u0648\u0649 \u062a\u062c\u0631\u064a\u0628\u064a.", Toast.LENGTH_LONG).show()
+                setupSections(emptyList())
+                Toast.makeText(this@MainMobileActivity, "     .     DNS   .", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -90,7 +94,7 @@ class MainMobileActivity : AppCompatActivity() {
         binding.chipsRow.removeAllViews()
         MockData.categories.forEach { cat ->
             val chip = TextView(this).apply {
-                text = "  "
+                text = cat.icon + " " + cat.name
                 setPadding(40, 22, 40, 22)
                 textSize = 14f
                 setTextColor(ContextCompat.getColor(context, R.color.white))

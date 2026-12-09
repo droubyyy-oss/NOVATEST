@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">NovaTV</string>
-    <string name="app_name_ar">نوفا TV</string>
+    <string name="app_name">Alammna+</string>
+    <string name="app_name_ar">Alammna+</string>
     <string name="home">الرئيسية</string>
     <string name="live">مباشر</string>
     <string name="movies">أفلام</string>
@@ -24,16 +24,16 @@
     <string name="no_results">لا توجد نتائج</string>
     <string name="welcome">مرحباً بك في</string>
     <string name="welcome_sub">عالم الترفيه بين يديك</string>
-    <string name="version">الإصدار 1.0.0</string>
+    <string name="version">الإصدار</string>
     <string name="about">حول التطبيق</string>
-    <string name="about_desc">NovaTV تطبيق ترفيهي متكامل لمشاهدة القنوات والأفلام والمسلسلات. واجهة جاهزة ويمكن ربط مصادر المحتوى لاحقاً.</string>
-    <string name="content_source">مصدر المحتوى</string>
-    <string name="content_source_desc">المصادر الحالية: Shoffree و Akwam (تجربة أولية). يمكن تغييرها أو إضافة مصادر لاحقاً.</string>
+    <string name="about_desc">تطبيق لمشاهدة القنوات والأفلام والمسلسلات. واجهة متوافقة مع الهاتف و Android TV.</string>
+    <string name="content_source">مصادر المحتوى</string>
+    <string name="content_source_desc">المصادر الحالية (نسخة تجريبية حقيقية): Shoffree و Akwam. جاري إضافة: ArabSeed, Cima4U, CimaClub, TopCinema, iFilmTV (AR/EN).</string>
     <string name="quality">الجودة</string>
     <string name="language">اللغة</string>
     <string name="arabic">العربية</string>
     <string name="player">المشغل</string>
-    <string name="demo_mode">وضع تجريبي - بيانات عرض فقط</string>
+    <string name="demo_mode">وضع تجريبي</string>
     <string name="now">الآن</string>
     <string name="featured">مميز</string>
     <string name="watch_now">شاهد الآن</string>
@@ -47,6 +47,10 @@
     <string name="similar">محتوى مشابه</string>
     <string name="back">رجوع</string>
     <string name="coming_soon_source">سيتم ربط مصدر المحتوى لاحقاً</string>
-    <string name="demo_playing">يتم تشغيل بث تجريبي</string>
+    <string name="demo_playing">جاري التشغيل</string>
     <string name="all">الكل</string>
+    <string name="vpn_title">VPN داخل التطبيق (DNS آمن)</string>
+    <string name="vpn_desc">تفعيل حل DNS آمن (DoH) للمساعدة في فتح بعض المصادر المحجوبة. هذا ليس VPN كامل لكنه يساعد في كثير من الحالات.</string>
+    <string name="vpn_on">مفعّل</string>
+    <string name="vpn_off">معطّل</string>
 </resources>

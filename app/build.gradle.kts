@@ -4,6 +4,9 @@
     id("kotlin-parcelize")
 }
 
+val verName = providers.gradleProperty("APP_VERSION_NAME").orNull ?: "1.1"
+val verCode = (providers.gradleProperty("APP_VERSION_CODE").orNull ?: "2").toInt()
+
 android {
     namespace = "com.novatv.app"
     compileSdk = 34
@@ -12,8 +15,8 @@ android {
         applicationId = "com.novatv.app"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = verCode
+        versionName = verName
 
         vectorDrawables {
             useSupportLibrary = true
@@ -75,13 +78,14 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.4.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.4.1")
+    implementation("androidx.media3:media3-datasource-okhttp:1.4.1")
 
     // Splash
     implementation("androidx.core:core-splashscreen:1.0.1")
 
     // Networking + parsing for content sources
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp-dnsoverhttps:4.12.0")
     implementation("org.jsoup:jsoup:1.18.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
-

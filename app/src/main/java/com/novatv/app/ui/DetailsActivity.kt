@@ -51,7 +51,7 @@ class DetailsActivity : AppCompatActivity() {
         binding.detailPoster.load(m.imageUrl) { crossfade(true) }
         binding.detailTitle.text = m.title
         binding.detailType.text = listOfNotNull(m.category.takeIf { it.isNotBlank() }, m.source.takeIf { it.isNotBlank() }).joinToString(" ? ")
-        val ratingPart = if (m.rating > 0) "?    ?   " else ""
+        val ratingPart = if (m.rating > 0) "?  ? " else ""
         binding.detailMeta.text = ratingPart + listOf(m.year, m.duration, m.subtitle).filter { it.isNotBlank() }.joinToString("   ?   ")
         binding.detailDesc.text = m.description
     }
@@ -73,10 +73,14 @@ class DetailsActivity : AppCompatActivity() {
             return
         }
         if (m.source.isBlank()) {
+            if (existing.isBlank()) {
+                Toast.makeText(this, "     .", Toast.LENGTH_LONG).show()
+                return
+            }
             openPlayer(m.title, existing)
             return
         }
-        Toast.makeText(this, "\u062c\u0627\u0631\u064a \u0627\u0633\u062a\u062e\u0631\u0627\u062c \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0634\u063a\u064a\u0644...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "\u062c\u0627\u0631\u064a \u0627\u0633\u062a\u062e\u0631\u0627\u062c \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0645\u0646 \u0627\u0644\u0645\u0635\u062f\u0631...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             val url = Repo.loadStreamUrl(m)
             if (url.isNotBlank()) {

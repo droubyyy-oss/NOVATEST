@@ -2,18 +2,17 @@ package com.novatv.app.data
 
 object MockData {
 
-    // Demo public sample streams (for player UI demo). Replace later with your real sources.
     private const val DEMO_STREAM_1 = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8"
     private const val DEMO_STREAM_2 = "https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8"
     private const val DEMO_STREAM_3 = "https://storage.googleapis.com/shaka-demo-assets/angel-one-hls/hls.m3u8"
 
     val categories = listOf(
-        Category("all", "الكل", "🔥"),
-        Category("live", "مباشر", "📺"),
-        Category("movies", "أفلام", "🎬"),
-        Category("series", "مسلسلات", "🎞️"),
-        Category("sports", "رياضة", "⚽"),
-        Category("kids", "أطفال", "🧸")
+        Category("all", "\u0627\u0644\u0643\u0644", "\uD83C\uDFE0"),
+        Category("live", "\u0645\u0628\u0627\u0634\u0631", "\uD83D\uDCE1"),
+        Category("movies", "\u0623\u0641\u0644\u0627\u0645", "\uD83C\uDFAC"),
+        Category("series", "\u0645\u0633\u0644\u0633\u0644\u0627\u062A", "\uD83D\uDCFA"),
+        Category("sports", "\u0631\u064A\u0627\u0636\u0629", "\u26BD"),
+        Category("kids", "\u0623\u0637\u0641\u0627\u0644", "\uD83E\uDDD2")
     )
 
     private val posters = listOf(
@@ -37,81 +36,68 @@ object MockData {
     )
 
     val featured = listOf(
-        MediaItem(
-            1, "رحلة بلا حدود", "فيلم أكشن • مغامرة",
-            "قصة ملحمية مليئة بالإثارة والمغامرات حول بطل يخوض رحلة استثنائية لإنقاذ عالمه. تجربة بصرية مذهلة تناسب كل أفراد العائلة.",
-            posters[0], backdrops[0], ContentType.MOVIE, "أكشن", 8.7, "2025", "2س 10د", DEMO_STREAM_2, true
-        ),
-        MediaItem(
-            2, "ليالي المدينة", "دراما • تشويق",
-            "دراما اجتماعية مشوقة تكشف خفايا المدينة وأسرار سكانها في قالب درامي متقن وأداء تمثيلي قوي.",
-            posters[1], backdrops[1], ContentType.SERIES, "دراما", 8.4, "2025", "45د", DEMO_STREAM_1, true
-        ),
-        MediaItem(
-            3, "المباراة الكبرى", "رياضة • مباشر",
-            "تابع أهم المباريات والأحداث الرياضية مباشرة بجودة عالية وتجربة مشاهدة سلسة.",
-            posters[4], backdrops[4], ContentType.SPORT, "رياضة", 9.1, "مباشر", "LIVE", DEMO_STREAM_3, true
-        )
+        MediaItem(1, "\u0631\u062D\u0644\u0629 \u0628\u0644\u0627 \u062D\u062F\u0648\u062F", "\u0641\u064A\u0644\u0645 \u0623\u0643\u0634\u0646 \u2022 \u0645\u063A\u0627\u0645\u0631\u0629",
+            "\u0642\u0635\u0629 \u0645\u0644\u062D\u0645\u064A\u0629 \u0645\u0644\u064A\u0626\u0629 \u0628\u0627\u0644\u0625\u062B\u0627\u0631\u0629 \u0648\u0627\u0644\u0645\u063A\u0627\u0645\u0631\u0627\u062A.", posters[0], backdrops[0], ContentType.MOVIE, "\u0623\u0643\u0634\u0646", 8.7, "2025", "2\u0633 10\u062F", "", true),
+        MediaItem(2, "\u0644\u064A\u0627\u0644\u064A \u0627\u0644\u0645\u062F\u064A\u0646\u0629", "\u062F\u0631\u0627\u0645\u0627 \u2022 \u062A\u0634\u0648\u064A\u0642",
+            "\u062F\u0631\u0627\u0645\u0627 \u0627\u062C\u062A\u0645\u0627\u0639\u064A\u0629 \u0645\u0634\u0648\u0642\u0629 \u062A\u0643\u0634\u0641 \u062E\u0641\u0627\u064A\u0627 \u0627\u0644\u0645\u062F\u064A\u0646\u0629.", posters[1], backdrops[1], ContentType.SERIES, "\u062F\u0631\u0627\u0645\u0627", 8.4, "2025", "45\u062F", "", true),
+        MediaItem(3, "\u0627\u0644\u0645\u0628\u0627\u0631\u0627\u0629 \u0627\u0644\u0643\u0628\u0631\u0649", "\u0631\u064A\u0627\u0636\u0629 \u2022 \u0645\u0628\u0627\u0634\u0631",
+            "\u062A\u0627\u0628\u0639 \u0623\u0647\u0645 \u0627\u0644\u0645\u0628\u0627\u0631\u064A\u0627\u062A \u0648\u0627\u0644\u0623\u062D\u062F\u0627\u062B \u0627\u0644\u0631\u064A\u0627\u0636\u064A\u0629 \u0645\u0628\u0627\u0634\u0631\u0629.", posters[4], backdrops[4], ContentType.SPORT, "\u0631\u064A\u0627\u0636\u0629", 9.1, "\u0645\u0628\u0627\u0634\u0631", "LIVE", "", true)
     )
 
     val liveChannels = listOf(
-        ch(100, "Nova News", "أخبار", posters[5], 9.0),
-        ch(101, "Nova Sport 1", "رياضة", posters[4], 9.2),
-        ch(102, "Nova Movies", "أفلام", posters[0], 8.8),
-        ch(103, "Nova Kids", "أطفال", posters[7], 8.9),
-        ch(104, "Nova Drama", "دراما", posters[2], 8.6),
-        ch(105, "Nova Action", "أكشن", posters[3], 8.7),
-        ch(106, "Nova Music", "موسيقى", posters[6], 8.5),
-        ch(107, "Nova Doc", "وثائقي", posters[1], 8.4)
+        ch(100, "\u0642\u0646\u0627\u0629 \u0627\u0644\u0623\u062E\u0628\u0627\u0631", "\u0623\u062E\u0628\u0627\u0631", posters[5], 9.0),
+        ch(101, "\u0642\u0646\u0627\u0629 \u0627\u0644\u0631\u064A\u0627\u0636\u0629 1", "\u0631\u064A\u0627\u0636\u0629", posters[4], 9.2),
+        ch(102, "\u0642\u0646\u0627\u0629 \u0627\u0644\u0623\u0641\u0644\u0627\u0645", "\u0623\u0641\u0644\u0627\u0645", posters[0], 8.8),
+        ch(103, "\u0642\u0646\u0627\u0629 \u0627\u0644\u0645\u0633\u0644\u0633\u0644\u0627\u062A", "\u0645\u0633\u0644\u0633\u0644\u0627\u062A", posters[1], 8.7),
+        ch(104, "\u0642\u0646\u0627\u0629 \u0627\u0644\u0623\u0637\u0641\u0627\u0644", "\u0623\u0637\u0641\u0627\u0644", posters[7], 8.5),
+        ch(105, "\u0642\u0646\u0627\u0629 \u0648\u062B\u0627\u0626\u0642\u064A\u0629", "\u0648\u062B\u0627\u0626\u0642\u064A", posters[3], 8.6)
     )
 
     val movies = listOf(
-        movie(200, "الظل الأخير", "أكشن • إثارة", posters[0], backdrops[0], 8.5, "2025", "1س 55د"),
-        movie(201, "خلف الأبواب", "غموض • تشويق", posters[1], backdrops[1], 8.1, "2024", "2س 05د"),
-        movie(202, "ضحكة القدر", "كوميديا", posters[2], backdrops[2], 7.9, "2024", "1س 40د"),
-        movie(203, "المد الأحمر", "مغامرة", posters[3], backdrops[3], 8.3, "2025", "2س 15د"),
-        movie(204, "قلب الأسد", "دراما", posters[6], backdrops[5], 8.0, "2023", "2س 00د"),
-        movie(205, "سماء بعيدة", "خيال علمي", posters[5], backdrops[4], 8.6, "2025", "2س 20د")
+        mov(200, "\u0633\u0645\u0627\u0621 \u0627\u0644\u0646\u0627\u0631", "\u0623\u0643\u0634\u0646", posters[2], backdrops[2], 8.1, "2024", "2\u0633 05\u062F"),
+        mov(201, "\u0627\u0644\u0638\u0644 \u0627\u0644\u0623\u062E\u064A\u0631", "\u063A\u0645\u0648\u0636", posters[3], backdrops[3], 7.9, "2024", "1\u0633 58\u062F"),
+        mov(202, "\u0637\u0631\u064A\u0642 \u0627\u0644\u0646\u062C\u0648\u0645", "\u062F\u0631\u0627\u0645\u0627", posters[6], backdrops[5], 8.5, "2025", "2\u0633 12\u062F"),
+        mov(203, "\u0636\u062D\u0643\u0629 \u0627\u0644\u0639\u0645\u0631", "\u0643\u0648\u0645\u064A\u062F\u064A\u0627", posters[7], backdrops[0], 7.6, "2023", "1\u0633 44\u062F"),
+        mov(204, "\u0645\u062F\u064A\u0646\u0629 \u0627\u0644\u0623\u062D\u0644\u0627\u0645", "\u0631\u0648\u0645\u0627\u0646\u0633\u064A", posters[5], backdrops[1], 7.8, "2024", "1\u0633 50\u062F"),
+        mov(205, "\u0627\u0644\u0645\u0647\u0645\u0629 \u0627\u0644\u0623\u062E\u064A\u0631\u0629", "\u0625\u062B\u0627\u0631\u0629", posters[0], backdrops[4], 8.3, "2025", "2\u0633 00\u062F")
     )
 
     val series = listOf(
-        series(300, "بيت العائلة", "دراما اجتماعية", posters[2], backdrops[2], 8.8, "2025", "30 حلقة"),
-        series(301, "الطريق الطويل", "تشويق", posters[3], backdrops[3], 8.2, "2024", "20 حلقة"),
-        series(302, "أيامنا الحلوة", "كوميديا", posters[7], backdrops[5], 8.0, "2024", "25 حلقة"),
-        series(303, "حكاية وطن", "تاريخي", posters[1], backdrops[1], 9.0, "2025", "12 حلقة"),
-        series(304, "نقطة تحول", "دراما", posters[6], backdrops[0], 8.4, "2023", "18 حلقة"),
-        series(305, "الملف السري", "جريمة", posters[0], backdrops[4], 8.7, "2025", "10 حلقات")
+        ser(300, "\u0628\u064A\u062A \u0627\u0644\u0639\u0627\u0626\u0644\u0629", "\u062F\u0631\u0627\u0645\u0627 \u0627\u062C\u062A\u0645\u0627\u0639\u064A\u0629", posters[1], backdrops[1], 8.4, "2025", "8 \u062D\u0644\u0642\u0627\u062A"),
+        ser(301, "\u062D\u0643\u0627\u064A\u0629 \u0634\u0639\u0628", "\u062A\u0627\u0631\u064A\u062E\u064A", posters[6], backdrops[5], 8.2, "2024", "30 \u062D\u0644\u0642\u0629"),
+        ser(302, "\u0627\u0644\u0645\u0644\u0641 \u0627\u0644\u0633\u0631\u064A", "\u062A\u0634\u0648\u064A\u0642", posters[3], backdrops[3], 8.6, "2025", "10 \u062D\u0644\u0642\u0627\u062A"),
+        ser(303, "\u0636\u062D\u0643\u0627\u062A \u0627\u0644\u0645\u0648\u0633\u0645", "\u0643\u0648\u0645\u064A\u062F\u064A\u0627", posters[7], backdrops[0], 7.7, "2024", "15 \u062D\u0644\u0642\u0629"),
+        ser(304, "\u0623\u064A\u0627\u0645 \u0627\u0644\u0645\u062F\u0631\u0633\u0629", "\u0639\u0627\u0626\u0644\u064A", posters[5], backdrops[2], 7.9, "2023", "20 \u062D\u0644\u0642\u0629"),
+        ser(305, "\u062E\u0644\u0641 \u0627\u0644\u0623\u0628\u0648\u0627\u0628", "\u063A\u0645\u0648\u0636", posters[2], backdrops[4], 8.0, "2025", "12 \u062D\u0644\u0642\u0629")
     )
 
     val sports = listOf(
-        sport(400, "دوري الأبطال", "مباشر الآن", posters[4], backdrops[4], 9.3),
-        sport(401, "الدوري المحلي", "مباشر", posters[5], backdrops[5], 8.9),
-        sport(402, "ملخص المباريات", "أبرز اللقطات", posters[6], backdrops[0], 8.5),
-        sport(403, "ستوديو التحليل", "تحليل", posters[3], backdrops[1], 8.2)
+        ch(400, "\u062F\u0648\u0631\u064A \u0627\u0644\u0646\u062C\u0648\u0645", "\u0631\u064A\u0627\u0636\u0629", posters[4], 9.3),
+        ch(401, "\u0645\u0644\u0639\u0628 \u0627\u0644\u0639\u0627\u0644\u0645", "\u0631\u064A\u0627\u0636\u0629", posters[2], 9.0),
+        ch(402, "\u0645\u0628\u0627\u0631\u0627\u0629 \u0627\u0644\u064A\u0648\u0645", "\u0631\u064A\u0627\u0636\u0629", posters[6], 8.9),
+        ch(403, "\u0631\u064A\u0627\u0636\u0629 \u0628\u0644\u0633", "\u0631\u064A\u0627\u0636\u0629", posters[0], 8.7)
     )
 
     val kids = listOf(
-        kidsItem(500, "عالم المغامرات", "كرتون", posters[7], backdrops[5], 9.0),
-        kidsItem(501, "أصدقاء الغابة", "عائلي", posters[2], backdrops[2], 8.8),
-        kidsItem(502, "رحلة النجوم", "تعليمي", posters[5], backdrops[4], 8.7),
-        kidsItem(503, "البطل الصغير", "مغامرة", posters[0], backdrops[0], 8.9)
+        kid(500, "\u0645\u063A\u0627\u0645\u0631\u0627\u062A \u0646\u0648\u0646\u0648", posters[7], 8.1),
+        kid(501, "\u0639\u0627\u0644\u0645 \u0627\u0644\u0623\u0644\u0648\u0627\u0646", posters[5], 8.3),
+        kid(502, "\u0631\u062D\u0644\u0629 \u0627\u0644\u0641\u0636\u0627\u0621 \u0627\u0644\u0635\u063A\u064A\u0631\u0629", posters[1], 8.0),
+        kid(503, "\u0623\u0635\u062F\u0642\u0627\u0621 \u0627\u0644\u063A\u0627\u0628\u0629", posters[3], 8.4)
     )
 
     fun homeSections(): List<HomeSection> = listOf(
-        HomeSection("القنوات المباشرة", liveChannels),
-        HomeSection("أحدث الأفلام", movies),
-        HomeSection("أحدث المسلسلات", series),
-        HomeSection("رياضة", sports),
-        HomeSection("أطفال", kids)
+        HomeSection("\u0642\u0646\u0648\u0627\u062A \u0645\u0628\u0627\u0634\u0631\u0629", liveChannels),
+        HomeSection("\u0623\u062D\u062F\u062B \u0627\u0644\u0623\u0641\u0644\u0627\u0645", movies),
+        HomeSection("\u0623\u062D\u062F\u062B \u0627\u0644\u0645\u0633\u0644\u0633\u0644\u0627\u062A", series),
+        HomeSection("\u0631\u064A\u0627\u0636\u0629", sports),
+        HomeSection("\u0623\u0637\u0641\u0627\u0644", kids)
     )
 
     fun all(): List<MediaItem> = (featured + liveChannels + movies + series + sports + kids).distinctBy { it.id }
 
-    fun byType(type: ContentType): List<MediaItem> = all().filter { it.type == type }
-
     fun search(query: String): List<MediaItem> {
+        if (query.isBlank()) return emptyList()
         val q = query.trim().lowercase()
-        if (q.isEmpty()) return emptyList()
         return all().filter {
             it.title.lowercase().contains(q) ||
                 it.subtitle.lowercase().contains(q) ||
@@ -119,30 +105,34 @@ object MockData {
         }
     }
 
-    fun similarTo(item: MediaItem): List<MediaItem> = all().filter { it.type == item.type && it.id != item.id }.take(6)
+    fun similarTo(item: MediaItem): List<MediaItem> =
+        all().filter { it.id != item.id && (it.category == item.category || it.type == item.type) }.take(8)
 
-    private fun ch(id: Int, title: String, cat: String, img: String, rating: Double) = MediaItem(
-        id, title, "بث مباشر • $cat", "شاهد قناة $title بجودة عالية وبث مستقر. (سيتم ربط البث الحقيقي لاحقاً).",
-        img, img, ContentType.LIVE, cat, rating, "مباشر", "24/7", DEMO_STREAM_1
+    private fun ch(id: Int, title: String, subtitle: String, image: String, rating: Double) = MediaItem(
+        id = id, title = title, subtitle = subtitle,
+        description = "\u0642\u0646\u0627\u0629 \u0645\u0628\u0627\u0634\u0631\u0629 \u062A\u062C\u0631\u064A\u0628\u064A\u0629.",
+        imageUrl = image, backdropUrl = image, type = ContentType.LIVE, category = "\u0645\u0628\u0627\u0634\u0631",
+        rating = rating, year = "\u0645\u0628\u0627\u0634\u0631", duration = "LIVE", streamUrl = "", isFeatured = id % 2 == 0
     )
 
-    private fun movie(id: Int, title: String, sub: String, img: String, backdrop: String, rating: Double, year: String, dur: String) = MediaItem(
-        id, title, sub, "وصف تجريبي لفيلم $title. هنا يظهر وصف المحتوى والقصة والتفاصيل بشكل أنيق. سيتم استبدال هذا المحتوى عند ربط مصدر البيانات.",
-        img, backdrop, ContentType.MOVIE, sub.substringBefore("•").trim(), rating, year, dur, DEMO_STREAM_2
+    private fun mov(id: Int, title: String, subtitle: String, image: String, backdrop: String, rating: Double, year: String, duration: String) = MediaItem(
+        id = id, title = title, subtitle = "\u0641\u064A\u0644\u0645 \u2022 ",
+        description = "\u0648\u0635\u0641 \u062A\u062C\u0631\u064A\u0628\u064A \u0644\u0644\u0641\u064A\u0644\u0645 .",
+        imageUrl = image, backdropUrl = backdrop, type = ContentType.MOVIE, category = "\u0623\u0641\u0644\u0627\u0645",
+        rating = rating, year = year, duration = duration, streamUrl = ""
     )
 
-    private fun series(id: Int, title: String, sub: String, img: String, backdrop: String, rating: Double, year: String, dur: String) = MediaItem(
-        id, title, sub, "وصف تجريبي لمسلسل $title. مسلسل مميز بقصة جذابة وحلقات مشوقة. سيتم استبدال هذا المحتوى عند ربط مصدر البيانات.",
-        img, backdrop, ContentType.SERIES, "مسلسل", rating, year, dur, DEMO_STREAM_1
+    private fun ser(id: Int, title: String, subtitle: String, image: String, backdrop: String, rating: Double, year: String, duration: String) = MediaItem(
+        id = id, title = title, subtitle = "\u0645\u0633\u0644\u0633\u0644 \u2022 ",
+        description = "\u0648\u0635\u0641 \u062A\u062C\u0631\u064A\u0628\u064A \u0644\u0644\u0645\u0633\u0644\u0633\u0644 .",
+        imageUrl = image, backdropUrl = backdrop, type = ContentType.SERIES, category = "\u0645\u0633\u0644\u0633\u0644\u0627\u062A",
+        rating = rating, year = year, duration = duration, streamUrl = ""
     )
 
-    private fun sport(id: Int, title: String, sub: String, img: String, backdrop: String, rating: Double) = MediaItem(
-        id, title, sub, "تابع $title مع تغطية مميزة وتجربة مشاهدة ممتعة. سيتم ربط البث/المحتوى الحقيقي لاحقاً.",
-        img, backdrop, ContentType.SPORT, "رياضة", rating, "2026", "LIVE", DEMO_STREAM_3
-    )
-
-    private fun kidsItem(id: Int, title: String, sub: String, img: String, backdrop: String, rating: Double) = MediaItem(
-        id, title, sub, "محتوى آمن وممتع للأطفال: $title. سيتم ربط المحتوى الحقيقي لاحقاً.",
-        img, backdrop, ContentType.KIDS, "أطفال", rating, "2025", "30د", DEMO_STREAM_2
+    private fun kid(id: Int, title: String, image: String, rating: Double) = MediaItem(
+        id = id, title = title, subtitle = "\u0623\u0637\u0641\u0627\u0644 \u2022 \u0631\u0633\u0648\u0645 \u0645\u062A\u062D\u0631\u0643\u0629",
+        description = "\u0645\u062D\u062A\u0648\u0649 \u0623\u0637\u0641\u0627\u0644 \u062A\u062C\u0631\u064A\u0628\u064A.",
+        imageUrl = image, backdropUrl = image, type = ContentType.KIDS, category = "\u0623\u0637\u0641\u0627\u0644",
+        rating = rating, year = "2024", duration = "30\u062F", streamUrl = ""
     )
 }
