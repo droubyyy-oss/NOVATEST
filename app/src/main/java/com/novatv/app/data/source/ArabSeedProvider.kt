@@ -206,7 +206,8 @@ class ArabSeedProvider : ContentProvider {
             if (!u.startsWith("http") || isAdUrl(u)) continue
 
             if (u.contains("govid") || u.contains("vidsharing") || u.contains("fsdcmo") || u.contains("fdewsdc")) {
-                extractGovid(u, fullWatchUrl)?.let { out.add(it); continue }
+                val gov = extractGovid(u, fullWatchUrl)
+                if (gov != null) { out.add(gov); continue }
             }
             out.addAll(Extractors.extract(u, fullWatchUrl))
         }

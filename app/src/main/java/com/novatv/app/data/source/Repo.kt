@@ -17,8 +17,8 @@ object Repo {
         Cima4UProvider(),
         CimaClubProvider(),
         TopCinemaProvider(),
-        IFilmTvProvider(\"iFilmTV (AR)\", \"https://ar.ifilmtv.ir\", \"iFilmTV العربية\"),
-        IFilmTvProvider(\"iFilmTV (EN)\", \"https://en.ifilmtv.ir\", \"iFilmTV English\"),
+        IFilmTvProvider("iFilmTV (AR)", "https://ar.ifilmtv.ir", "iFilmTV ???????"),
+        IFilmTvProvider("iFilmTV (EN)", "https://en.ifilmtv.ir", "iFilmTV English"),
         AkwamProvider()
     )
 
@@ -84,7 +84,7 @@ object Repo {
             }
             val liveDef = async { runCatching { LiveTvProvider.search(q) }.getOrDefault(emptyList()) }
             val all = vodDef.awaitAll().flatten() + liveDef.await()
-            all.distinctBy { it.pageUrl.ifBlank { \"{it.source}:{it.title}\" } }
+            all.distinctBy { it.pageUrl.ifBlank { ":" } }
         }
     }
 
@@ -96,13 +96,13 @@ object Repo {
 
     suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> {
         if (item.type == ContentType.LIVE && item.streamUrl.isNotBlank()) {
-            return listOf(StreamSource(item.streamUrl, item.title, \"\"))
+            return listOf(StreamSource(item.streamUrl, item.title, item.source))
         }
         val p = providers.firstOrNull { it.name == item.source }
         val links = if (p != null) runCatching { p.loadStreamLinks(item) }.getOrDefault(emptyList()) else emptyList()
         if (links.isNotEmpty()) return links
-        if (item.streamUrl.isNotBlank() && (item.streamUrl.contains(\".m3u8\", true) || item.streamUrl.contains(\".mp4\", true) || item.streamUrl.contains(\".mpd\", true))) {
-            return listOf(StreamSource(item.streamUrl, \"Direct\", \"\"))
+        if (item.streamUrl.isNotBlank() && (item.streamUrl.contains(".m3u8", true) || item.streamUrl.contains(".mp4", true) || item.streamUrl.contains(".mpd", true))) {
+            return listOf(StreamSource(item.streamUrl, "Direct", item.source))
         }
         return emptyList()
     }

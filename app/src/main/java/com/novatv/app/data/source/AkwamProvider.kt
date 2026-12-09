@@ -68,7 +68,8 @@ class AkwamProvider : ContentProvider {
         val year = Regex("""(20\d{2}|19\d{2})""").find(doc.select("div.font-size-16.text-white.mt-2, .badge-secondary").text())?.value ?: item.year
 
         val epElements = doc.select("#series-episodes a.text-white, #series-episodes a[href]")
-            .filter { it.attr("href").isNotBlank() && it.text().isNotBlank() }
+            .toList()
+            .filter { el -> el.attr("href").isNotBlank() && el.text().isNotBlank() }
             .distinctBy { it.attr("href") }
 
         val episodes = epElements.mapIndexed { idx, a ->

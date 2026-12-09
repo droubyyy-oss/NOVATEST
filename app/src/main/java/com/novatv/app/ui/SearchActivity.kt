@@ -46,11 +46,12 @@ class SearchActivity : AppCompatActivity() {
             allResults = presetItems
             binding.etUnifiedSearch.setText(presetTitle ?: "")
             adapter.submitList(presetItems)
-            binding.tvSearchCount.text = " نتيجة"
+            binding.tvSearchCount.text = " ?????"
             binding.layoutSearchEmpty.visibility = View.GONE
         } else {
             binding.layoutSearchEmpty.visibility = View.VISIBLE
-            binding.tvSearchEmptySubtitle.text = "ابحث في المصادر المفعّلة"
+            binding.tvEmptyTitle.text = "?? ???? ?????"
+            binding.tvEmptySubtitle.text = "???? ?? ??????? ????????"
         }
 
         binding.etUnifiedSearch.addTextChangedListener(object : TextWatcher {
@@ -63,26 +64,31 @@ class SearchActivity : AppCompatActivity() {
                 if (q.length < 2) {
                     if (presetItems.isNullOrEmpty()) {
                         adapter.submitList(emptyList())
-                        binding.tvSearchCount.text = "0 نتيجة"
+                        binding.tvSearchCount.text = "0 ?????"
                         binding.layoutSearchEmpty.visibility = View.VISIBLE
-                        binding.tvSearchEmptySubtitle.text = "ابحث في المصادر المفعّلة"
+                        binding.tvEmptyTitle.text = "?? ???? ?????"
+                        binding.tvEmptySubtitle.text = "???? ?? ??????? ????????"
                     } else {
                         adapter.submitList(presetItems)
-                        binding.tvSearchCount.text = " نتيجة"
+                        binding.tvSearchCount.text = " ?????"
                         binding.layoutSearchEmpty.visibility = View.GONE
                     }
                     return
                 }
                 binding.layoutSearchEmpty.visibility = View.VISIBLE
-                binding.tvSearchEmptySubtitle.text = "جاري البحث..."
+                binding.tvEmptyTitle.text = "???? ?????..."
+                binding.tvEmptySubtitle.text = ""
                 searchJob = lifecycleScope.launch {
                     delay(450)
                     val results = runCatching { Repo.search(q) }.getOrDefault(emptyList())
                     allResults = results
                     adapter.submitList(results)
-                    binding.tvSearchCount.text = " نتيجة"
+                    binding.tvSearchCount.text = " ?????"
                     binding.layoutSearchEmpty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
-                    if (results.isEmpty()) binding.tvSearchEmptySubtitle.text = "لا توجد نتائج لـ: "
+                    if (results.isEmpty()) {
+                        binding.tvEmptyTitle.text = "?? ???? ?????"
+                        binding.tvEmptySubtitle.text = "?? ???? ????? ??: "
+                    }
                 }
             }
         })
