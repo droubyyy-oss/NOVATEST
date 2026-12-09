@@ -49,7 +49,7 @@ class SearchActivity : AppCompatActivity() {
                 val results = runCatching { Repo.search(q) }.getOrDefault(emptyList())
                 adapter.update(results)
                 binding.searchEmpty.visibility = if (results.isEmpty()) View.VISIBLE else View.GONE
-                if (results.isEmpty()) binding.searchEmpty.text = "لا توجد نتائج لـ "{q}"".replace("{q}", q)
+                if (results.isEmpty()) binding.searchEmpty.text = "لا توجد نتائج لـ: " + q
             }
         }
         binding.searchEmpty.text = "ابحث في Shoffree و Akwam"
