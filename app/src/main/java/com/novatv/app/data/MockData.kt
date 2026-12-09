@@ -112,7 +112,7 @@ object MockData {
         id = id, title = title, subtitle = subtitle,
         description = "\u0642\u0646\u0627\u0629 \u0645\u0628\u0627\u0634\u0631\u0629 \u062A\u062C\u0631\u064A\u0628\u064A\u0629.",
         imageUrl = image, backdropUrl = image, type = ContentType.LIVE, category = "\u0645\u0628\u0627\u0634\u0631",
-        rating = rating, year = "\u0645\u0628\u0627\u0634\u0631", duration = "LIVE", streamUrl = "", isFeatured = id % 2 == 0
+        rating = rating, year = "\u0645\u0628\u0627\u0634\u0631", duration = "LIVE", streamUrl = "", featured = id % 2 == 0
     )
 
     private fun mov(id: Int, title: String, subtitle: String, image: String, backdrop: String, rating: Double, year: String, duration: String) = MediaItem(
