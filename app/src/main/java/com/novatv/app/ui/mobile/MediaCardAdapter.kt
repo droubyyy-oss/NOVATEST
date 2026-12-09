@@ -34,7 +34,7 @@ class MediaCardAdapter(
         holder.image.load(item.imageUrl) { crossfade(true) }
         holder.title.text = item.title
         holder.sub.text = item.subtitle
-        holder.rating.text = "★ ${item.rating}"
+        holder.rating.text = "? "
         holder.badge.text = when (item.type) {
             ContentType.LIVE -> "LIVE"
             ContentType.SPORT -> "SPORT"

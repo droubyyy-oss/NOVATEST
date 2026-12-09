@@ -49,7 +49,7 @@
             android:paddingEnd="8dp"
             android:paddingTop="3dp"
             android:paddingBottom="3dp"
-            android:text="★ 8.5"
+            android:text="? 8.5"
             android:textColor="@color/gold"
             android:textSize="10sp"
             android:textStyle="bold" />
