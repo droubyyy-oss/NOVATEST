@@ -9,6 +9,7 @@ import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.novatv.app.R
 import com.novatv.app.data.MediaItem
+import com.novatv.app.data.StreamSource
 import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivityMovieDetailBinding
 import kotlinx.coroutines.launch
@@ -73,21 +74,23 @@ class DetailsActivity : AppCompatActivity() {
         Toast.makeText(this, "جاري استخراج رابط التشغيل من المصدر...", Toast.LENGTH_SHORT).show()
         binding.progressMovieDetail.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val url = runCatching { Repo.loadStreamUrl(m) }.getOrDefault("")
+            val links = runCatching { Repo.loadStreamLinks(m) }.getOrDefault(emptyList())
+                .filter { it.url.isNotBlank() }
             binding.progressMovieDetail.visibility = View.GONE
-            if (url.isNotBlank()) {
-                item = (item ?: m).copy(streamUrl = url)
-                openPlayer(m.title, url)
+            if (links.isNotEmpty()) {
+                item = (item ?: m).copy(streamUrl = links.first().url)
+                openPlayer(m.title, links.first().url, links)
             } else {
                 Toast.makeText(this@DetailsActivity, "تعذر استخراج رابط التشغيل من هذا المصدر حالياً.", Toast.LENGTH_LONG).show()
             }
         }
     }
 
-    private fun openPlayer(title: String, url: String) {
+    private fun openPlayer(title: String, url: String, links: List<StreamSource> = emptyList()) {
         val i = Intent(this, PlayerActivity::class.java)
         i.putExtra("title", title)
         i.putExtra("streamUrl", url)
+        if (links.isNotEmpty()) i.putParcelableArrayListExtra("streams", ArrayList(links))
         startActivity(i)
     }
 }

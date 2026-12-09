@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Alammna+ Exact Color Palette -->
+    <!-- ALJOUD+ Exact Color Palette -->
     <color name="bg_dark">#FF030508</color>
     <color name="surface_dark">#FF0C101D</color>
     <color name="surface_card">#FF14203D</color>

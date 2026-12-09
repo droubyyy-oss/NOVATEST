@@ -17,7 +17,7 @@ object Repo {
         Cima4UProvider(),
         CimaClubProvider(),
         TopCinemaProvider(),
-        IFilmTvProvider("iFilmTV (AR)", "https://ar.ifilmtv.ir", "iFilmTV ???????"),
+        IFilmTvProvider("iFilmTV (AR)", "https://ar.ifilmtv.ir", "iFilmTV العربية"),
         IFilmTvProvider("iFilmTV (EN)", "https://en.ifilmtv.ir", "iFilmTV English"),
         AkwamProvider()
     )
@@ -96,7 +96,7 @@ object Repo {
 
     suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> {
         if (item.type == ContentType.LIVE && item.streamUrl.isNotBlank()) {
-            return listOf(StreamSource(item.streamUrl, item.title, item.source))
+            return listOf(StreamSource(item.streamUrl, item.title))
         }
         val p = providers.firstOrNull { it.name == item.source }
         val links = if (p != null) runCatching { p.loadStreamLinks(item) }.getOrDefault(emptyList()) else emptyList()

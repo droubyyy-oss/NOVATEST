@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setTitle("ما الجديد • المصادر والاتصال")
                 .setMessage(
-                    "• واجهة Alammna+ الكاملة للهاتف والتلفاز\n" +
+                    "• واجهة ALJOUD+ الكاملة للهاتف والتلفاز\n" +
                         "• VPN مدمج (WireGuard + Cloudflare WARP)\n" +
                         "• DNS آمن (Cloudflare DoH)\n" +
                         "• المصادر المفعّلة:\n" +

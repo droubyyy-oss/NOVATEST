@@ -72,7 +72,7 @@ object VpnManager {
     val state: StateFlow<VpnUiState> = _state.asStateFlow()
 
     private val tunnel = object : Tunnel {
-        override fun getName(): String = "AlammnaVPN"
+        override fun getName(): String = "ALJOUDVPN"
         override fun onStateChange(newState: Tunnel.State) {
             val status = when (newState) {
                 Tunnel.State.UP -> VpnStatus.CONNECTED

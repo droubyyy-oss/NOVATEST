@@ -12,9 +12,10 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import com.novatv.app.data.AppConfig
+import com.novatv.app.data.StreamSource
 import com.novatv.app.databinding.ActivityPlayerBinding
 
 class PlayerActivity : AppCompatActivity() {
@@ -23,20 +24,41 @@ class PlayerActivity : AppCompatActivity() {
     private var playWhenReady = true
     private var currentPosition = 0L
 
+    /** All candidate links; when one fails we move to the next. */
+    private var sources: List<StreamSource> = emptyList()
+    private var sourceIndex = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val title = intent.getStringExtra("title") ?: "Alammna+"
-        val url = intent.getStringExtra("streamUrl") ?: ""
+        val title = intent.getStringExtra("title") ?: "ALJOUD+"
+        sources = loadSources()
+        sourceIndex = savedInstanceState?.getInt(KEY_INDEX, 0)?.coerceIn(0, (sources.size - 1).coerceAtLeast(0)) ?: 0
+
         binding.playerTitle.text = title
-        binding.playerInfo.text = if (url.isBlank()) "لم يتم العثور على رابط تشغيل." else "جاري تجهيز المشغل..."
+        binding.playerInfo.text = if (sources.isEmpty()) "لم يتم العثور على رابط تشغيل." else "جاري تجهيز المشغل..."
         binding.btnBackPlayer.setOnClickListener { finish() }
 
-        if (url.isBlank()) {
+        if (sources.isEmpty()) {
             Toast.makeText(this, "رابط التشغيل غير متوفر لهذا العنصر.", Toast.LENGTH_LONG).show()
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun loadSources(): List<StreamSource> {
+        val list = intent.getParcelableArrayListExtra<StreamSource>("streams")
+            ?.filter { it.url.isNotBlank() }
+            .orEmpty()
+        if (list.isNotEmpty()) return list
+        val url = intent.getStringExtra("streamUrl").orEmpty()
+        return if (url.isBlank()) emptyList() else listOf(StreamSource(url, "Direct"))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_INDEX, sourceIndex)
     }
 
     override fun onStart() {
@@ -50,42 +72,9 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun initializePlayer() {
-        val url = intent.getStringExtra("streamUrl") ?: return
-        if (url.isBlank()) return
-
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent(AppConfig.userAgent())
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(20000)
-            .setReadTimeoutMs(30000)
-            .setDefaultRequestProperties(mapOf("Accept" to "*/*", "Referer" to guessReferer(url)))
-
-        val mediaItem = MediaItem.Builder()
-            .setUri(Uri.parse(url))
-            .apply {
-                val lower = url.lowercase()
-                when {
-                    lower.contains(".m3u8") -> setMimeType(MimeTypes.APPLICATION_M3U8)
-                    lower.contains(".mpd") -> setMimeType(MimeTypes.APPLICATION_MPD)
-                    lower.contains(".mp4") -> setMimeType(MimeTypes.VIDEO_MP4)
-                }
-            }
-            .build()
-
-        val mediaSource = if (url.lowercase().contains(".m3u8")) {
-            HlsMediaSource.Factory(httpFactory).createMediaSource(mediaItem)
-        } else {
-            ProgressiveMediaSource.Factory(httpFactory).createMediaSource(mediaItem)
-        }
-
-        val exo = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
-            .build()
-
+        if (sources.isEmpty()) return
+        val exo = ExoPlayer.Builder(this).build()
         binding.playerView.player = exo
-        exo.setMediaSource(mediaSource)
-        exo.playWhenReady = playWhenReady
-        exo.seekTo(currentPosition)
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {
@@ -95,15 +84,69 @@ class PlayerActivity : AppCompatActivity() {
                     Player.STATE_IDLE -> {}
                 }
             }
+
             override fun onPlayerError(error: PlaybackException) {
-                val msg = "فشل التشغيل: ${error.errorCodeName}"
-                binding.playerInfo.text = msg
                 binding.playerInfo.visibility = View.VISIBLE
-                Toast.makeText(this@PlayerActivity, msg, Toast.LENGTH_LONG).show()
+                if (sourceIndex + 1 < sources.size) {
+                    sourceIndex++
+                    currentPosition = 0L
+                    val msg = "الرابط لم يعمل، جاري تجربة رابط آخر (${sourceIndex + 1}/${sources.size})..."
+                    binding.playerInfo.text = msg
+                    Toast.makeText(this@PlayerActivity, msg, Toast.LENGTH_SHORT).show()
+                    playCurrentSource(exo)
+                } else {
+                    val msg = "فشل التشغيل من كل الروابط: ${error.errorCodeName}"
+                    binding.playerInfo.text = msg
+                    Toast.makeText(this@PlayerActivity, msg, Toast.LENGTH_LONG).show()
+                }
             }
         })
-        exo.prepare()
         player = exo
+        playCurrentSource(exo)
+    }
+
+    private fun playCurrentSource(exo: ExoPlayer) {
+        exo.setMediaSource(buildMediaSource(sources[sourceIndex]))
+        exo.playWhenReady = playWhenReady
+        if (currentPosition > 0) exo.seekTo(currentPosition)
+        exo.prepare()
+    }
+
+    private fun buildMediaSource(src: StreamSource): MediaSource {
+        val url = src.url
+        val headers = buildMap {
+            put("Accept", "*/*")
+            put("Referer", src.referer.ifBlank { guessReferer(url) })
+            putAll(src.headers.filterKeys { !it.equals("User-Agent", ignoreCase = true) })
+        }
+        val userAgent = src.headers.entries
+            .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }?.value
+            ?: AppConfig.userAgent()
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(userAgent)
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(20000)
+            .setReadTimeoutMs(30000)
+            .setDefaultRequestProperties(headers)
+
+        val lower = url.lowercase()
+        val mediaItem = MediaItem.Builder()
+            .setUri(Uri.parse(url))
+            .apply {
+                when {
+                    lower.contains(".m3u8") -> setMimeType(MimeTypes.APPLICATION_M3U8)
+                    lower.contains(".mpd") -> setMimeType(MimeTypes.APPLICATION_MPD)
+                    lower.contains(".mp4") -> setMimeType(MimeTypes.VIDEO_MP4)
+                }
+            }
+            .build()
+
+        return if (src.isHls || lower.contains(".m3u8")) {
+            HlsMediaSource.Factory(httpFactory).createMediaSource(mediaItem)
+        } else {
+            ProgressiveMediaSource.Factory(httpFactory).createMediaSource(mediaItem)
+        }
     }
 
     private fun guessReferer(url: String): String {
@@ -124,5 +167,9 @@ class PlayerActivity : AppCompatActivity() {
             it.release()
         }
         player = null
+    }
+
+    companion object {
+        private const val KEY_INDEX = "source_index"
     }
 }

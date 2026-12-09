@@ -152,7 +152,7 @@
             android:src="@drawable/logo_transparent"
             android:scaleType="fitCenter"
             android:adjustViewBounds="true"
-            android:contentDescription="Alammna Plus Logo">
+            android:contentDescription="ALJOUD Plus Logo">
         </ImageView>
         <LinearLayout
             android:gravity="center_vertical"

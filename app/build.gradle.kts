@@ -1,4 +1,4 @@
-﻿plugins {
+plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("kotlin-parcelize")
@@ -23,6 +23,17 @@ android {
         }
     }
 
+    // Fixed key so every APK built on GitHub can install over the previous one.
+    // Uses the standard public Android debug passwords: not for Play Store releases.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("novatv-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -33,6 +44,7 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
