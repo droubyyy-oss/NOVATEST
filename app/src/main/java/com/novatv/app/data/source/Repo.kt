@@ -1,4 +1,4 @@
-﻿package com.novatv.app.data.source
+package com.novatv.app.data.source
 
 import com.novatv.app.data.ContentType
 import com.novatv.app.data.HomeSection
