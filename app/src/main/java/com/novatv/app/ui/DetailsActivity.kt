@@ -52,7 +52,7 @@ class DetailsActivity : AppCompatActivity() {
         binding.detailTitle.text = m.title
         binding.detailType.text = listOfNotNull(m.category.takeIf { it.isNotBlank() }, m.source.takeIf { it.isNotBlank() }).joinToString(" ? ")
         val ratingPart = if (m.rating > 0) "?  ? " else ""
-        binding.detailMeta.text = ratingPart + listOf(m.year, m.duration, m.subtitle).filter { it.isNotBlank() }.joinToString("   ?   ")
+        binding.detailMeta.text = ratingPart + listOf(m.year, m.duration, m.subtitle).filter { it.isNotBlank() }.joinToString(" ? ")
         binding.detailDesc.text = m.description
     }
 
@@ -74,7 +74,7 @@ class DetailsActivity : AppCompatActivity() {
         }
         if (m.source.isBlank()) {
             if (existing.isBlank()) {
-                Toast.makeText(this, "     .", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "?? ???? ???? ????? ???? ??????.", Toast.LENGTH_LONG).show()
                 return
             }
             openPlayer(m.title, existing)

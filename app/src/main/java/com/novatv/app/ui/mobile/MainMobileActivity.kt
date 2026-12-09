@@ -62,7 +62,7 @@ class MainMobileActivity : AppCompatActivity() {
                 setupSections(sections)
             } else {
                 setupSections(emptyList())
-                Toast.makeText(this@MainMobileActivity, "     .     DNS   .", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@MainMobileActivity, "???? ????? ??????? ?? ??????? ??????. ???? ?????? ?? ???? DNS ????? ?? ?????????.", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -152,10 +152,17 @@ class MainMobileActivity : AppCompatActivity() {
         sections.forEach { section ->
             val sectionView = layoutInflater.inflate(R.layout.section_row, binding.sectionsContainer, false)
             val title = sectionView.findViewById<TextView>(R.id.sectionTitle)
+            val more = sectionView.findViewById<TextView>(R.id.sectionMore)
             val rv = sectionView.findViewById<RecyclerView>(R.id.sectionRecycler)
             title.text = section.title
             rv.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
             rv.adapter = MediaCardAdapter(section.items) { openDetails(it) }
+            more.setOnClickListener {
+                val i = Intent(this, com.novatv.app.ui.SectionListActivity::class.java)
+                i.putExtra("title", section.title)
+                i.putParcelableArrayListExtra("items", ArrayList(section.items))
+                startActivity(i)
+            }
             binding.sectionsContainer.addView(sectionView)
         }
     }
