@@ -22,6 +22,10 @@ import com.novatv.app.ui.adapters.VodAdapter
 import kotlinx.coroutines.launch
 
 class SeriesActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var b: ActivitySeriesBinding
     private lateinit var adapter: VodAdapter
     private var grouped: Map<String, List<MediaItem>> = emptyMap()

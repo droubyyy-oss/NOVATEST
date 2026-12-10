@@ -35,6 +35,6 @@
     <!-- ALJOUD+ home sizes (phones); bigger values in values-w900dp for TVs/tablets -->
     <dimen name="aj_sidebar_width">170dp</dimen>
     <dimen name="aj_sidebar_logo">46dp</dimen>
-    <dimen name="aj_nav_text">13.5sp</dimen>
+    <dimen name="aj_nav_text">12.5sp</dimen>
     <dimen name="aj_hero_height">200dp</dimen>
 </resources>

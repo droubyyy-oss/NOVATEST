@@ -87,10 +87,11 @@ object LiveTvProvider {
     }
 
     suspend fun search(query: String): List<MediaItem> {
-        val q = query.trim().lowercase()
-        if (q.isBlank()) return emptyList()
+        if (query.isBlank()) return emptyList()
         val all = loadCategories().flatMap { it.channels }.distinctBy { it.streamUrl }
-        return all.filter { it.title.lowercase().contains(q) || it.category.lowercase().contains(q) }.take(40)
+        return all.filter {
+            com.novatv.app.util.TextNorm.matches(it.title, query) || com.novatv.app.util.TextNorm.matches(it.category, query)
+        }.take(80)
     }
 
     private fun parseM3u(text: String, category: String): List<MediaItem> {

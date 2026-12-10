@@ -94,6 +94,11 @@
             android:screenOrientation="sensorLandscape" />
 
         <activity
+            android:name=".ui.CustomizeActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
+        <activity
             android:name=".ui.SectionListActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape" />

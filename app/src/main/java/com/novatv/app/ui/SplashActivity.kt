@@ -9,6 +9,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class SplashActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var b: ActivitySplashBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {

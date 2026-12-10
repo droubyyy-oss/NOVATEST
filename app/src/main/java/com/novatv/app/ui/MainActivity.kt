@@ -57,10 +57,15 @@ import java.util.Date
 import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var b: ActivityMainBinding
     private var featured: MediaItem? = null
     private var loadJob: Job? = null
     private var appliedTheme: ThemeManager.AppTheme? = null
+    private var appliedScale = 0
     private val reviewsAdapter = ReviewsAdapter(emptyList())
 
     private val locationPermission = registerForActivityResult(
@@ -88,6 +93,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.apply(this)
         appliedTheme = ThemeManager.current(this)
+        appliedScale = ThemeManager.scaleIndex(this)
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -105,7 +111,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (appliedTheme != ThemeManager.current(this)) { recreate(); return }
+        if (appliedTheme != ThemeManager.current(this) || appliedScale != ThemeManager.scaleIndex(this)) { recreate(); return }
         clockHandler.postDelayed(clockRunnable, 15_000L)
         applyHomePrefs()
     }
@@ -115,6 +121,13 @@ class MainActivity : AppCompatActivity() {
         updateClock()
         if (UiPrefs.showWeather(this)) loadWeather() else showWeatherPill(false)
         b.heroCard.visibility = if (UiPrefs.showHero(this)) View.VISIBLE else View.GONE
+        b.rowsContainer.visibility = if (UiPrefs.showRows(this)) View.VISIBLE else View.GONE
+        b.btnVpnMain.visibility = if (UiPrefs.showVpnButton(this)) View.VISIBLE else View.GONE
+        val clock = if (UiPrefs.showClock(this)) View.VISIBLE else View.GONE
+        b.tvClockTime.visibility = clock
+        b.tvClockDate.visibility = clock
+        applyCustomBackground()
+        featured?.let { applyHeroLight(it) }
         updateWifi()
         fitTopBar()
         val showReviews = UiPrefs.showReviews(this)
@@ -156,6 +169,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Keeps the top bar on one line on every screen: drops labels/date when it does not fit. */
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
     private fun fitTopBar() {
         val bar = b.topBar
         bar.post {
@@ -168,20 +183,19 @@ class MainActivity : AppCompatActivity() {
                     val lp = c.layoutParams as LinearLayout.LayoutParams
                     sum += c.measuredWidth + lp.marginStart + lp.marginEnd
                 }
-                return sum > bar.width
+                return sum + dp(10) > bar.width
             }
-            // reset to full
-            listOf(b.btnHomeRate, b.btnHomeWhatsNew, b.btnHomeCustomize).forEach { it.textSize = 11f }
+            // start from the full bar, then shrink step by step; the date is the last thing to go
+            listOf(b.btnHomeRate, b.btnHomeWhatsNew, b.btnHomeCustomize).forEach { it.compoundDrawablePadding = dp(6) }
             b.btnHomeRate.text = "قيّم"; b.btnHomeWhatsNew.text = "ما الجديد"; b.btnHomeCustomize.text = "تخصيص"
-            b.tvClockDate.visibility = View.VISIBLE
+            b.tvClockDate.visibility = if (UiPrefs.showClock(this)) View.VISIBLE else View.GONE
+            b.tvExpiry.visibility = View.VISIBLE
             b.tvExpiry.text = "Expiry: Unlimited"
+            if (overflows()) b.tvExpiry.text = "Unlimited"
+            if (overflows()) { b.btnHomeWhatsNew.text = ""; b.btnHomeCustomize.text = ""; b.btnHomeWhatsNew.compoundDrawablePadding = 0; b.btnHomeCustomize.compoundDrawablePadding = 0 }
+            if (overflows()) { b.btnHomeRate.text = ""; b.btnHomeRate.compoundDrawablePadding = 0 }
+            if (overflows()) b.tvExpiry.visibility = View.GONE
             if (overflows()) b.tvClockDate.visibility = View.GONE
-            if (overflows()) b.tvExpiry.text = "∞ Unlimited"
-            if (overflows()) {
-                b.btnHomeWhatsNew.text = ""; b.btnHomeCustomize.text = ""
-            }
-            if (overflows()) b.btnHomeRate.text = ""
-            if (overflows()) b.tvExpiry.visibility = View.GONE else b.tvExpiry.visibility = View.VISIBLE
         }
     }
 
@@ -194,7 +208,8 @@ class MainActivity : AppCompatActivity() {
         b.navSeries.setOnClickListener { open(SeriesActivity::class.java) }
         b.navSearch.setOnClickListener { open(SearchActivity::class.java) }
         b.navSettings.setOnClickListener { open(SettingsActivity::class.java) }
-        b.navSources.setOnClickListener { showSourceSwitcherDialog() }
+        // "Change playlist": placeholder for now, wired up later
+        b.navChangeList.setOnClickListener { }
         b.navRefresh.setOnClickListener { loadHome(forceRefresh = true) }
         b.navExit.setOnClickListener {
             AlertDialog.Builder(this)
@@ -225,7 +240,7 @@ class MainActivity : AppCompatActivity() {
         // TV inputs (HDMI / AV): only meaningful on Android TV, hidden on phones
         b.btnTvInputs.visibility = if (isTv()) View.VISIBLE else View.GONE
         b.btnTvInputs.setOnClickListener { openTvInputs() }
-        b.btnHomeCustomize.setOnClickListener { showCustomizeDialog() }
+        b.btnHomeCustomize.setOnClickListener { open(CustomizeActivity::class.java) }
         b.btnVpnMain.setOnClickListener {
             VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
         }
@@ -255,31 +270,6 @@ class MainActivity : AppCompatActivity() {
             if (runCatching { startActivity(i) }.isSuccess) return
         }
         Toast.makeText(this, "مداخل التلفاز (HDMI) غير متوفرة على هذا الجهاز", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun showCustomizeDialog() {
-        val labels = arrayOf(
-            "إظهار الطقس",
-            "إظهار البانر المميز",
-            "إظهار تقييمات المستخدمين",
-            "الساعة بنظام 24 ساعة"
-        )
-        val checked = booleanArrayOf(
-            UiPrefs.showWeather(this), UiPrefs.showHero(this), UiPrefs.showReviews(this), UiPrefs.use24h(this)
-        )
-        AlertDialog.Builder(this)
-            .setTitle("تخصيص الشاشة الرئيسية")
-            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
-            .setPositiveButton("حفظ") { _, _ ->
-                UiPrefs.setShowWeather(this, checked[0])
-                UiPrefs.setShowHero(this, checked[1])
-                UiPrefs.setShowReviews(this, checked[2])
-                UiPrefs.setUse24h(this, checked[3])
-                applyHomePrefs()
-            }
-            .setNeutralButton("مظهر التطبيق") { _, _ -> showThemeDialog() }
-            .setNegativeButton("إلغاء", null)
-            .show()
     }
 
     private fun showThemeDialog() {
@@ -421,6 +411,40 @@ class MainActivity : AppCompatActivity() {
         b.btnHeroSeries.setOnClickListener { open(SeriesActivity::class.java) }
     }
 
+    /** User-picked home background (from Customize), or the theme background. */
+    private fun applyCustomBackground() {
+        val f = UiPrefs.customBgFile(this)
+        if (UiPrefs.hasCustomBg(this) && f.exists()) {
+            val bmp = android.graphics.BitmapFactory.decodeFile(f.absolutePath)
+            if (bmp != null) { b.homeRoot.background = android.graphics.drawable.BitmapDrawable(resources, bmp); return }
+        }
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(R.attr.ajBackground, tv, true)
+        b.homeRoot.setBackgroundResource(tv.resourceId)
+    }
+
+    /** Dynamic lighting: banner border and badge take the main color of the featured poster. */
+    private fun applyHeroLight(item: MediaItem) {
+        val accent = ThemeManager.color(this, R.attr.ajAccent2)
+        if (!UiPrefs.dynamicLight(this)) {
+            b.heroCard.strokeColor = accent
+            b.tvHeroBadge.backgroundTintList = null
+            return
+        }
+        val url = item.backdropUrl.ifBlank { item.imageUrl }.ifBlank { return }
+        lifecycleScope.launch {
+            val req = coil.request.ImageRequest.Builder(this@MainActivity).data(url).allowHardware(false).build()
+            val bmp = (runCatching { coil.Coil.imageLoader(this@MainActivity).execute(req).drawable }.getOrNull()
+                as? android.graphics.drawable.BitmapDrawable)?.bitmap ?: return@launch
+            val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                androidx.palette.graphics.Palette.from(bmp).generate()
+            }
+            val c = palette.getVibrantColor(palette.getDominantColor(accent))
+            b.heroCard.strokeColor = c
+            b.tvHeroBadge.backgroundTintList = ColorStateList.valueOf(c)
+        }
+    }
+
     private fun showFeatured(item: MediaItem) {
         featured = item
         b.tvHeroTitle.text = item.title
@@ -430,8 +454,9 @@ class MainActivity : AppCompatActivity() {
             item.source.takeIf { it.isNotBlank() }
         ).filterNotNull().joinToString(" • ")
         b.imgHeroBackdrop.load(item.backdropUrl.ifBlank { item.imageUrl }.ifBlank { null }) {
-            crossfade(true)
+            crossfade(!UiPrefs.reduceMotion(this@MainActivity))
         }
+        applyHeroLight(item)
     }
 
     // ---------- Content ----------

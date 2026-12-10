@@ -38,7 +38,7 @@ class PosterAdapter(
         holder.b.tvPosterBadge.visibility = if (badge == null) View.GONE else View.VISIBLE
         holder.b.tvPosterBadge.text = badge.orEmpty()
         holder.b.imgPoster.load(item.imageUrl.ifBlank { null }) {
-            crossfade(true)
+            crossfade(!com.novatv.app.data.UiPrefs.reduceMotion(holder.itemView.context))
             placeholder(R.drawable.ic_placeholder_logo_padded)
             error(R.drawable.ic_placeholder_logo_padded)
         }

@@ -14,7 +14,9 @@ data class SettingRow(
     val iconRes: Int,
     val badgeText: String? = null,
     val badgeActive: Boolean = false,
-    val isNew: Boolean = false
+    val isNew: Boolean = false,
+    /** false = information only (e.g. app version): not clickable */
+    val clickable: Boolean = true
 )
 
 class SettingsAdapter(
@@ -51,6 +53,10 @@ class SettingsAdapter(
         } else {
             holder.b.tvSettingBadge.visibility = View.GONE
         }
-        holder.b.settingItemRoot.setOnClickListener { onClick(row) }
+        if (row.clickable) holder.b.settingItemRoot.setOnClickListener { onClick(row) }
+        else holder.b.settingItemRoot.setOnClickListener(null)
+        // set after the listener: setOnClickListener() always turns clickable back on
+        holder.b.settingItemRoot.isClickable = row.clickable
+        holder.b.settingItemRoot.isFocusable = row.clickable
     }
 }

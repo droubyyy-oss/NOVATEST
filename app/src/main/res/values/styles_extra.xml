@@ -68,7 +68,7 @@
         <item name="android:drawablePadding">6dp</item>
         <item name="drawableTint">?attr/ajAccent1</item>
         <item name="android:textColor">@color/white</item>
-        <item name="android:textSize">11sp</item>
+        <item name="android:textSize">10.5sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFamily">@font/meme</item>
         <item name="android:background">@drawable/bg_aj_pill</item>

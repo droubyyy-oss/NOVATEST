@@ -47,29 +47,56 @@
 
             <FrameLayout style="@style/AjNavSlot">
 
-                <TextView
+                <LinearLayout
                     android:id="@+id/navLive"
-                    style="@style/AjNavItem"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_aj_nav_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
                     android:nextFocusLeft="@id/btnHeroPlay"
-                    android:paddingEnd="52dp"
-                    android:text="بث مباشر"
-                    app:drawableStartCompat="@drawable/ic_nav_live" />
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="8dp">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="end|center_vertical"
-                    android:layout_marginEnd="10dp"
-                    android:background="@drawable/bg_aj_badge"
-                    android:duplicateParentState="false"
-                    android:paddingStart="7dp"
-                    android:paddingTop="1dp"
-                    android:paddingEnd="7dp"
-                    android:paddingBottom="1dp"
-                    android:text="LIVE"
-                    android:textColor="@color/white"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:contentDescription="Live"
+                        android:duplicateParentState="true"
+                        android:src="@drawable/ic_nav_live"
+                        app:tint="?attr/ajAccent1" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/meme"
+                        android:maxLines="1"
+                        android:text="بث مباشر"
+                        android:textColor="@color/white"
+                        android:textSize="@dimen/aj_nav_text"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:background="@drawable/bg_aj_live_badge"
+                        android:fontFamily="@font/meme"
+                        android:includeFontPadding="false"
+                        android:paddingStart="6dp"
+                        android:paddingTop="2dp"
+                        android:paddingEnd="6dp"
+                        android:paddingBottom="2dp"
+                        android:text="LIVE"
+                        android:textColor="@color/white"
+                        android:textSize="8.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
             </FrameLayout>
 
             <FrameLayout style="@style/AjNavSlot">
@@ -118,10 +145,10 @@
             <FrameLayout style="@style/AjNavSlot">
 
                 <TextView
-                    android:id="@+id/navSources"
+                    android:id="@+id/navChangeList"
                     style="@style/AjNavItem"
-                    android:text="المصادر"
-                    app:drawableStartCompat="@drawable/ic_nav_sources" />
+                    android:text="تغيير القائمة"
+                    app:drawableStartCompat="@drawable/ic_pill_change" />
             </FrameLayout>
 
             <FrameLayout style="@style/AjNavSlot">
@@ -238,7 +265,7 @@
                 android:background="@drawable/bg_aj_pill"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
+                android:paddingStart="10dp"
                 android:paddingEnd="12dp">
 
                 <TextView
@@ -249,7 +276,7 @@
                     android:maxLines="1"
                     android:text=""
                     android:textColor="@color/white"
-                    android:textSize="11.5sp"
+                    android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
 
@@ -297,7 +324,7 @@
                         android:maxLines="1"
                         android:text="VPN: OFF"
                         android:textColor="@color/white"
-                        android:textSize="11.5sp"
+                        android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -312,7 +339,7 @@
                     android:maxLines="1"
                     android:text=""
                     android:textColor="@color/aj_text_muted"
-                    android:textSize="11sp" />
+                    android:textSize="10sp" />
 
                 <TextView
                     android:id="@+id/tvClockTime"
@@ -322,7 +349,7 @@
                     android:maxLines="1"
                     android:text="00:00"
                     android:textColor="@color/white"
-                    android:textSize="13.5sp"
+                    android:textSize="12.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>

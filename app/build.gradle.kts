@@ -96,6 +96,7 @@ dependencies {
 
     // Image loading
     implementation("io.coil-kt:coil:2.7.0")
+    implementation("androidx.palette:palette-ktx:1.0.0")
 
     // Player (Media3 / ExoPlayer)
     implementation("androidx.media3:media3-exoplayer:1.4.1")

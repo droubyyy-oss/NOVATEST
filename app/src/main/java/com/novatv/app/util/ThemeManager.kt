@@ -2,6 +2,7 @@ package com.novatv.app.util
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.util.TypedValue
 import androidx.annotation.AttrRes
 import com.novatv.app.R
@@ -29,6 +30,21 @@ object ThemeManager {
     fun apply(activity: Activity) {
         activity.setTheme(current(activity).styleRes)
     }
+
+    /** Applies the interface size chosen in Settings (100% / 115% / 130% / 150%) to a screen. */
+    fun wrapScale(base: Context): Context {
+        val idx = base.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt("uiscale", 0)
+        val scale = com.novatv.app.data.UiPrefs.uiScales.getOrElse(idx) { 1f }
+        if (scale == 1f) return base
+        val conf = Configuration(base.resources.configuration)
+        conf.densityDpi = (conf.densityDpi * scale).toInt()
+        conf.screenWidthDp = (conf.screenWidthDp / scale).toInt()
+        conf.screenHeightDp = (conf.screenHeightDp / scale).toInt()
+        conf.smallestScreenWidthDp = (conf.smallestScreenWidthDp / scale).toInt()
+        return base.createConfigurationContext(conf)
+    }
+
+    fun scaleIndex(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt("uiscale", 0)
 
     /** Reads a color from the active theme, e.g. R.attr.ajAccent1. */
     fun color(ctx: Context, @AttrRes attr: Int): Int {

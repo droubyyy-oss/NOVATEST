@@ -10,6 +10,10 @@ import com.novatv.app.databinding.ActivityUnifiedSearchBinding
 import com.novatv.app.ui.adapters.SearchResultAdapter
 
 class SectionListActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var binding: ActivityUnifiedSearchBinding
     override fun onCreate(savedInstanceState: Bundle?) {
         com.novatv.app.util.ThemeManager.apply(this)

@@ -19,6 +19,10 @@ import com.novatv.app.data.StreamSource
 import com.novatv.app.databinding.ActivityPlayerBinding
 
 class PlayerActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var binding: ActivityPlayerBinding
     private var player: ExoPlayer? = null
     private var playWhenReady = true

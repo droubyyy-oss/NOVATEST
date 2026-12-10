@@ -15,6 +15,10 @@ import com.novatv.app.databinding.ActivityMovieDetailBinding
 import kotlinx.coroutines.launch
 
 class DetailsActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var binding: ActivityMovieDetailBinding
     private var item: MediaItem? = null
 

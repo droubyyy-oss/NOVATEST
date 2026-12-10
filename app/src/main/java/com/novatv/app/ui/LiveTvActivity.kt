@@ -33,6 +33,10 @@ import com.novatv.app.ui.adapters.ChannelAdapter
 import kotlinx.coroutines.launch
 
 class LiveTvActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.novatv.app.util.ThemeManager.wrapScale(newBase))
+    }
+
     private lateinit var b: ActivityLiveTvBinding
     private var player: ExoPlayer? = null
     private var categories: List<LiveCategory> = emptyList()
