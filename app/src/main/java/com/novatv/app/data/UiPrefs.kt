@@ -14,6 +14,9 @@ object UiPrefs {
     fun showWeather(ctx: Context) = p(ctx).getBoolean("weather", true)
     fun setShowWeather(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("weather", v).apply()
 
+    fun showHero(ctx: Context) = p(ctx).getBoolean("hero", true)
+    fun setShowHero(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("hero", v).apply()
+
     fun showReviews(ctx: Context) = p(ctx).getBoolean("reviews", true)
     fun setShowReviews(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("reviews", v).apply()
 

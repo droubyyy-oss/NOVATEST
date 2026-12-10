@@ -35,6 +35,13 @@ import com.novatv.app.ui.adapters.ReviewsAdapter
 import com.novatv.app.util.ThemeManager
 import android.Manifest
 import android.content.pm.PackageManager
+import android.app.UiModeManager
+import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.provider.Settings
+import android.content.res.ColorStateList
 import com.novatv.app.data.source.LiveTvProvider
 import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivityMainBinding
@@ -99,9 +106,17 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (appliedTheme != ThemeManager.current(this)) { recreate(); return }
-        updateClock()
         clockHandler.postDelayed(clockRunnable, 15_000L)
-        b.tvWeather.visibility = if (UiPrefs.showWeather(this)) View.VISIBLE else View.GONE
+        applyHomePrefs()
+    }
+
+    /** Re-reads the display preferences (weather, banner, reviews, clock) and updates the screen. */
+    private fun applyHomePrefs() {
+        updateClock()
+        if (UiPrefs.showWeather(this)) loadWeather() else showWeatherPill(false)
+        b.heroCard.visibility = if (UiPrefs.showHero(this)) View.VISIBLE else View.GONE
+        updateWifi()
+        fitTopBar()
         val showReviews = UiPrefs.showReviews(this)
         listOf(b.tvReviewsTitle.parent as View, b.rvReviews).forEach {
             it.visibility = if (showReviews) View.VISIBLE else View.GONE
@@ -113,6 +128,63 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         clockHandler.removeCallbacks(clockRunnable)
     }
+
+    private val netCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = runOnUiThread { updateWifi() }
+        override fun onLost(network: Network) = runOnUiThread { updateWifi() }
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = runOnUiThread { updateWifi() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        runCatching { getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(netCallback) }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(netCallback) }
+    }
+
+    /** Wi-Fi icon: green when connected over Wi-Fi (or Ethernet on TVs), crossed red otherwise. */
+    private fun updateWifi() {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
+        val onWifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true ||
+            caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
+        b.imgWifi.setImageResource(if (onWifi) R.drawable.ic_wifi else R.drawable.ic_wifi_off)
+        b.imgWifi.imageTintList = ColorStateList.valueOf(Color.parseColor(if (onWifi) "#FF22C55E" else "#FFEF4444"))
+    }
+
+    /** Keeps the top bar on one line on every screen: drops labels/date when it does not fit. */
+    private fun fitTopBar() {
+        val bar = b.topBar
+        bar.post {
+            fun overflows(): Boolean {
+                var sum = 0
+                for (i in 0 until bar.childCount) {
+                    val c = bar.getChildAt(i)
+                    if (c.visibility == View.GONE || (c.layoutParams as LinearLayout.LayoutParams).weight > 0f) continue
+                    c.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+                    val lp = c.layoutParams as LinearLayout.LayoutParams
+                    sum += c.measuredWidth + lp.marginStart + lp.marginEnd
+                }
+                return sum > bar.width
+            }
+            // reset to full
+            listOf(b.btnHomeRate, b.btnHomeWhatsNew, b.btnHomeCustomize).forEach { it.textSize = 11f }
+            b.btnHomeRate.text = "قيّم"; b.btnHomeWhatsNew.text = "ما الجديد"; b.btnHomeCustomize.text = "تخصيص"
+            b.tvClockDate.visibility = View.VISIBLE
+            b.tvExpiry.text = "Expiry: Unlimited"
+            if (overflows()) b.tvClockDate.visibility = View.GONE
+            if (overflows()) b.tvExpiry.text = "∞ Unlimited"
+            if (overflows()) {
+                b.btnHomeWhatsNew.text = ""; b.btnHomeCustomize.text = ""
+            }
+            if (overflows()) b.btnHomeRate.text = ""
+            if (overflows()) b.tvExpiry.visibility = View.GONE else b.tvExpiry.visibility = View.VISIBLE
+        }
+    }
+
 
     // ---------- Sidebar ----------
 
@@ -138,7 +210,22 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Top bar ----------
 
+    private fun isTv(): Boolean {
+        val ui = getSystemService(UI_MODE_SERVICE) as UiModeManager
+        return ui.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
+
     private fun setupTopBar() {
+        // Device settings (phone or TV system settings)
+        b.btnSystemSettings.setOnClickListener {
+            runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                .onFailure { Toast.makeText(this, "تعذر فتح إعدادات الجهاز", Toast.LENGTH_SHORT).show() }
+        }
+        // TV inputs (HDMI / AV): only meaningful on Android TV, hidden on phones
+        b.btnTvInputs.visibility = if (isTv()) View.VISIBLE else View.GONE
+        b.btnTvInputs.setOnClickListener { openTvInputs() }
+        b.btnHomeCustomize.setOnClickListener { showCustomizeDialog() }
         b.btnVpnMain.setOnClickListener {
             VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
         }
@@ -155,6 +242,63 @@ class MainActivity : AppCompatActivity() {
                 .setPositiveButton("حسناً", null)
                 .show()
         }
+    }
+
+    private fun openTvInputs() {
+        val candidates = listOf(
+            Intent("com.android.tv.action.VIEW_INPUTS"),
+            Intent("android.settings.TV_INPUT_SETTINGS"),
+            Intent().setClassName("com.android.tv.settings", "com.android.tv.settings.device.display.inputs.InputsActivity"),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (i in candidates) {
+            if (runCatching { startActivity(i) }.isSuccess) return
+        }
+        Toast.makeText(this, "مداخل التلفاز (HDMI) غير متوفرة على هذا الجهاز", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showCustomizeDialog() {
+        val labels = arrayOf(
+            "إظهار الطقس",
+            "إظهار البانر المميز",
+            "إظهار تقييمات المستخدمين",
+            "الساعة بنظام 24 ساعة"
+        )
+        val checked = booleanArrayOf(
+            UiPrefs.showWeather(this), UiPrefs.showHero(this), UiPrefs.showReviews(this), UiPrefs.use24h(this)
+        )
+        AlertDialog.Builder(this)
+            .setTitle("تخصيص الشاشة الرئيسية")
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
+            .setPositiveButton("حفظ") { _, _ ->
+                UiPrefs.setShowWeather(this, checked[0])
+                UiPrefs.setShowHero(this, checked[1])
+                UiPrefs.setShowReviews(this, checked[2])
+                UiPrefs.setUse24h(this, checked[3])
+                applyHomePrefs()
+            }
+            .setNeutralButton("مظهر التطبيق") { _, _ -> showThemeDialog() }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun showThemeDialog() {
+        val themes = ThemeManager.AppTheme.values()
+        val current = themes.indexOf(ThemeManager.current(this))
+        AlertDialog.Builder(this)
+            .setTitle("مظهر التطبيق")
+            .setSingleChoiceItems(themes.map { it.label }.toTypedArray(), current) { dlg, which ->
+                dlg.dismiss()
+                if (which != current) { ThemeManager.set(this, themes[which]); recreate() }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun showWeatherPill(show: Boolean) {
+        val v = if (show) View.VISIBLE else View.GONE
+        b.tvWeather.visibility = v
+        b.sepWeather.visibility = v
     }
 
     // ---------- Weather ----------
@@ -176,9 +320,12 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val w = runCatching { WeatherRepo.current(this@MainActivity) }.getOrNull()
             if (w != null) {
-                b.tvWeather.setCompoundDrawablesRelative(null, null, null, null)
                 b.tvWeather.text = "${w.emoji} ${w.tempC}°C"
+                showWeatherPill(true)
+            } else {
+                showWeatherPill(false)
             }
+            fitTopBar()
         }
     }
 
@@ -411,18 +558,19 @@ class MainActivity : AppCompatActivity() {
                 VpnManager.state.collect { state ->
                     when (state.status) {
                         VpnStatus.CONNECTED -> {
-                            b.tvVpnStatusMain.text = "VPN: متصل"
+                            b.tvVpnStatusMain.text = "VPN: ON"
                             b.tvVpnStatusMain.setTextColor(Color.parseColor("#FF22C55E"))
-                            b.dotVpnStatusMain.setBackgroundResource(R.drawable.bg_badge_connected)
+                            b.dotVpnStatusMain.imageTintList = ColorStateList.valueOf(Color.parseColor("#FF22C55E"))
                         }
                         VpnStatus.CONNECTING -> {
-                            b.tvVpnStatusMain.text = "VPN: جاري الاتصال..."
-                            b.tvVpnStatusMain.setTextColor(Color.parseColor("#FF22D3EE"))
+                            b.tvVpnStatusMain.text = "VPN: ..."
+                            b.tvVpnStatusMain.setTextColor(Color.parseColor("#FFFACC15"))
+                            b.dotVpnStatusMain.imageTintList = ColorStateList.valueOf(Color.parseColor("#FFFACC15"))
                         }
                         VpnStatus.DISCONNECTED, VpnStatus.ERROR -> {
-                            b.tvVpnStatusMain.text = "VPN: غير متصل"
-                            b.tvVpnStatusMain.setTextColor(Color.parseColor("#FF9AA6C8"))
-                            b.dotVpnStatusMain.setBackgroundResource(R.drawable.bg_vpn_status_dot)
+                            b.tvVpnStatusMain.text = "VPN: OFF"
+                            b.tvVpnStatusMain.setTextColor(Color.WHITE)
+                            b.dotVpnStatusMain.imageTintList = ColorStateList.valueOf(Color.parseColor("#FFEF4444"))
                         }
                     }
                 }

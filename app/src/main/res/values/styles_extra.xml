@@ -12,25 +12,50 @@
     </style>
 
     <!-- ALJOUD+ sidebar navigation item -->
-    <style name="AjNavItem">
+    <!-- One sidebar slot: shares the sidebar height so nothing ever scrolls -->
+    <style name="AjNavSlot">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">0dp</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:maxHeight">50dp</item>
-        <item name="android:layout_marginBottom">3dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+    </style>
+
+    <!-- ALJOUD+ sidebar navigation item (a rounded card) -->
+    <style name="AjNavItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
         <item name="android:gravity">center_vertical|start</item>
         <item name="android:paddingStart">14dp</item>
         <item name="android:paddingEnd">12dp</item>
         <item name="android:drawablePadding">12dp</item>
         <item name="drawableTint">?attr/ajAccent1</item>
         <item name="android:textColor">@color/white</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">@dimen/aj_nav_text</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFamily">@font/meme</item>
         <item name="android:background">@drawable/bg_aj_nav_item</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
         <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="AjTopIcon">
+        <item name="android:layout_width">32dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:layout_marginStart">6dp</item>
+        <item name="android:background">@drawable/bg_aj_pill</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+
+    <style name="AjCapsuleSep">
+        <item name="android:layout_width">1dp</item>
+        <item name="android:layout_height">14dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:background">?attr/ajBorder</item>
     </style>
 
     <style name="AjTopPill">

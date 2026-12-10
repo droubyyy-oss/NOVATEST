@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ALJOUD+ settings: header + grid of option cards -->
+<!-- ALJOUD+ settings: header, categories column, options of the selected category -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/ajBackground"
     android:layoutDirection="rtl"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="14dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -17,8 +18,8 @@
 
         <FrameLayout
             android:id="@+id/btnBackSettings"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="@drawable/bg_aj_pill"
             android:clickable="true"
             android:focusable="true">
@@ -45,48 +46,112 @@
                 android:fontFamily="@font/meme"
                 android:text="الإعدادات"
                 android:textColor="@color/white"
-                android:textSize="22sp"
+                android:textSize="21sp"
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/tvSettingsSubtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/meme"
-                android:text="الاتصال، المصادر، والتخزين"
+                android:text="تحكّم بالمظهر والشاشة الرئيسية والمشغّل والاتصال"
                 android:textColor="@color/aj_text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <ImageView
-            android:layout_width="120dp"
-            android:layout_height="46dp"
-            android:adjustViewBounds="true"
-            android:contentDescription="ALJOUD Plus Logo"
-            android:scaleType="fitCenter"
-            android:src="@drawable/logo_transparent" />
+        <TextView
+            android:id="@+id/tvDeviceInfo"
+            style="@style/AjTopPill"
+            android:focusable="false"
+            android:textColor="?attr/ajAccentSoft" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="8dp"
-        android:background="@drawable/bg_aj_divider" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rvSettings"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginTop="12dp"
         android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingBottom="8dp" />
+        android:orientation="horizontal">
+
+        <!-- Categories -->
+        <LinearLayout
+            android:layout_width="@dimen/aj_sidebar_width"
+            android:layout_height="match_parent"
+            android:background="@drawable/bg_aj_sidebar"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:fontFamily="@font/meme"
+                android:paddingStart="6dp"
+                android:text="الأقسام"
+                android:textColor="@color/aj_text_muted"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/categoriesContainer"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <!-- Options of the selected category -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="12dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_aj_sidebar"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/tvCategoryTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/meme"
+                android:paddingStart="6dp"
+                android:textColor="@color/white"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvCategoryDesc"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/meme"
+                android:paddingStart="6dp"
+                android:textColor="@color/aj_text_muted"
+                android:textSize="11.5sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="4dp"
+                android:background="@drawable/bg_aj_divider" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvSettings"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:clipToPadding="false"
+                android:paddingBottom="6dp" />
+        </LinearLayout>
+    </LinearLayout>
 
     <TextView
         android:id="@+id/txtVersion"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
         android:fontFamily="@font/meme"
         android:gravity="center"
         android:textColor="@color/aj_text_muted"
-        android:textSize="11sp" />
+        android:textSize="10.5sp" />
 </LinearLayout>

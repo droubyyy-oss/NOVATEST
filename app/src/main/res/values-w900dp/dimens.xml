@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="aj_sidebar_width">210dp</dimen>
+    <dimen name="aj_sidebar_logo">64dp</dimen>
+    <dimen name="aj_nav_text">15sp</dimen>
+    <dimen name="aj_hero_height">240dp</dimen>
+</resources>

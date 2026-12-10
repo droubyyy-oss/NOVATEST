@@ -9,8 +9,8 @@ import com.novatv.app.R
 /** The app's three looks. Each activity calls [apply] before super.onCreate. */
 object ThemeManager {
     enum class AppTheme(val key: String, val label: String, val styleRes: Int) {
-        ALJOUD("aljoud", "الجود (الافتراضي)", R.style.Theme_NovaTV),
-        RED("red", "الأحمر الكلاسيكي", R.style.Theme_NovaTV_Red),
+        RED("red", "الأحمر الكلاسيكي (الأساسي)", R.style.Theme_NovaTV_Red),
+        ALJOUD("aljoud", "الجود (ألوان اللوجو)", R.style.Theme_NovaTV),
         EMERALD("emerald", "الزمردي", R.style.Theme_NovaTV_Emerald)
     }
 
@@ -19,7 +19,7 @@ object ThemeManager {
 
     fun current(ctx: Context): AppTheme {
         val key = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY, null)
-        return AppTheme.values().firstOrNull { it.key == key } ?: AppTheme.ALJOUD
+        return AppTheme.values().firstOrNull { it.key == key } ?: AppTheme.RED
     }
 
     fun set(ctx: Context, theme: AppTheme) {
