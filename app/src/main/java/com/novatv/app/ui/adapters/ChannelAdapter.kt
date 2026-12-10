@@ -9,10 +9,14 @@ import com.novatv.app.R
 import com.novatv.app.data.MediaItem
 import com.novatv.app.databinding.ItemChannelBinding
 
+private const val STATE = "state"
+
 class ChannelAdapter(
     private var items: List<MediaItem>,
     private var favUrls: Set<String> = emptySet(),
-    private val onSelect: (MediaItem) -> Unit
+    private val onLongPress: (MediaItem) -> Unit = {},
+    /** again = the channel was already the one playing (second press). */
+    private val onSelect: (MediaItem, Boolean) -> Unit
 ) : RecyclerView.Adapter<ChannelAdapter.VH>() {
 
     private var selectedUrl: String = ""
@@ -27,12 +31,29 @@ class ChannelAdapter(
 
     fun updateFavs(favs: Set<String>) {
         favUrls = favs
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount, STATE)
     }
 
     fun setSelectedUrl(url: String) {
         selectedUrl = url
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount, STATE)
+    }
+
+    fun positionOf(url: String) = items.indexOfFirst { it.streamUrl == url }
+
+    // Payload updates reuse the same row view, so the remote's focus never jumps away.
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isEmpty()) { onBindViewHolder(holder, position); return }
+        paint(holder, items[position])
+    }
+
+    private fun paint(holder: VH, ch: MediaItem) {
+        val isFav = favUrls.contains(ch.streamUrl.ifBlank { ch.pageUrl })
+        holder.b.ivChannelFavIndicator.visibility = if (isFav) View.VISIBLE else View.GONE
+        val isSelected = selectedUrl.isNotBlank() && selectedUrl == ch.streamUrl
+        holder.b.channelItemRoot.setBackgroundResource(
+            if (isSelected) R.drawable.bg_channel_selected else R.drawable.bg_channel_normal
+        )
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -51,16 +72,11 @@ class ChannelAdapter(
             placeholder(R.drawable.ic_placeholder_logo_padded)
             error(R.drawable.ic_placeholder_logo_padded)
         }
-        val isFav = favUrls.contains(ch.streamUrl.ifBlank { ch.pageUrl })
-        holder.b.ivChannelFavIndicator.visibility = if (isFav) View.VISIBLE else View.GONE
-        val isSelected = selectedUrl.isNotBlank() && selectedUrl == ch.streamUrl
-        holder.b.channelItemRoot.setBackgroundResource(
-            if (isSelected) R.drawable.bg_channel_selected else R.drawable.bg_channel_normal
-        )
+        paint(holder, ch)
         holder.b.channelItemRoot.setOnClickListener {
-            selectedUrl = ch.streamUrl
-            notifyDataSetChanged()
-            onSelect(ch)
+            val again = selectedUrl.isNotBlank() && selectedUrl == ch.streamUrl
+            onSelect(ch, again)
         }
+        holder.b.channelItemRoot.setOnLongClickListener { onLongPress(ch); true }
     }
 }

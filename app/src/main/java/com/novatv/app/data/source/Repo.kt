@@ -8,7 +8,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 object Repo {
     /** Free content (the official sites). Shown only when no subscription playlist is active. */
@@ -50,20 +53,32 @@ object Repo {
         xtream = null
     }
 
+    private val loadLock = Mutex()
+
+    /**
+     * One shared load: if the home page is still loading when Movies / Series is opened,
+     * that screen waits for the same load instead of starting a second one.
+     * A slow site is given up after 15 seconds so it never holds the others back.
+     */
     suspend fun homeSections(forceRefresh: Boolean = false): List<HomeSection> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
-            cachedSections?.let { if (it.isNotEmpty()) return@withContext familyFiltered(it) }
+        if (!forceRefresh) cachedSections?.let { if (it.isNotEmpty()) return@withContext familyFiltered(it) }
+        val startedWith = cachedSections
+        loadLock.withLock {
+            // Someone else finished loading while we waited.
+            cachedSections?.let { if (it.isNotEmpty() && (!forceRefresh || it !== startedWith)) return@withLock familyFiltered(it) }
+            val sections = coroutineScope {
+                val vod = providers.map { p ->
+                    async { withTimeoutOrNull(PROVIDER_TIMEOUT) { runCatching { p.getHomeSections() }.getOrNull() }.orEmpty() }
+                }
+                val live = async { withTimeoutOrNull(PROVIDER_TIMEOUT) { runCatching { LiveTvProvider.sections() }.getOrNull() }.orEmpty() }
+                (vod.awaitAll().flatten() + live.await())
+            }.filter { it.items.isNotEmpty() }
+            if (sections.isNotEmpty()) cachedSections = sections
+            familyFiltered(sections)
         }
-        val sections = coroutineScope {
-            val vod = providers.map { p ->
-                async { runCatching { p.getHomeSections() }.getOrDefault(emptyList()) }
-            }
-            val live = async { runCatching { LiveTvProvider.sections() }.getOrDefault(emptyList()) }
-            (vod.awaitAll().flatten() + live.await())
-        }.filter { it.items.isNotEmpty() }
-        if (sections.isNotEmpty()) cachedSections = sections
-        familyFiltered(sections)
     }
+
+    private const val PROVIDER_TIMEOUT = 15_000L
 
     /** Family mode (Settings): hide adult titles from every section. */
     private fun familyFiltered(sections: List<HomeSection>) =
@@ -73,7 +88,7 @@ object Repo {
         runCatching { LiveTvProvider.sections() }.getOrDefault(emptyList())
     }
 
-    suspend fun getMoviesBySource(forceRefresh: Boolean = false): Map<String, List<MediaItem>> {
+    suspend fun getMoviesBySource(forceRefresh: Boolean = false): Map<String, List<MediaItem>> = withContext(Dispatchers.Default) {
         val sections = homeSections(forceRefresh)
         val grouped = linkedMapOf<String, MutableList<MediaItem>>()
         for (sec in sections) {
@@ -83,10 +98,10 @@ object Repo {
                 }
             }
         }
-        return grouped.mapValues { (_, list) -> list.distinctBy { it.pageUrl.ifBlank { it.title } } }
+        grouped.mapValues { (_, list) -> list.distinctBy { it.pageUrl.ifBlank { it.title } } }
     }
 
-    suspend fun getSeriesBySource(forceRefresh: Boolean = false): Map<String, List<MediaItem>> {
+    suspend fun getSeriesBySource(forceRefresh: Boolean = false): Map<String, List<MediaItem>> = withContext(Dispatchers.Default) {
         val sections = homeSections(forceRefresh)
         val grouped = linkedMapOf<String, MutableList<MediaItem>>()
         for (sec in sections) {
@@ -96,7 +111,7 @@ object Repo {
                 }
             }
         }
-        return grouped.mapValues { (_, list) -> list.distinctBy { it.pageUrl.ifBlank { it.title } } }
+        grouped.mapValues { (_, list) -> list.distinctBy { it.pageUrl.ifBlank { it.title } } }
     }
 
     suspend fun search(query: String): List<MediaItem> = withContext(Dispatchers.IO) {

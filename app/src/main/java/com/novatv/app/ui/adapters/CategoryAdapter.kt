@@ -30,7 +30,14 @@ class CategoryAdapter(
 
     fun setSelected(id: String) {
         selectedId = id
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount, "sel")
+    }
+
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isEmpty()) { onBindViewHolder(holder, position); return }
+        holder.b.categoryItemRoot.setBackgroundResource(
+            if (items[position].id == selectedId) R.drawable.bg_category_selected else R.drawable.bg_category_normal
+        )
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
@@ -49,8 +56,8 @@ class CategoryAdapter(
             if (selected) R.drawable.bg_category_selected else R.drawable.bg_category_normal
         )
         holder.b.categoryItemRoot.setOnClickListener {
-            selectedId = row.id
-            notifyDataSetChanged()
+            // Payload update keeps the remote's focus on this row.
+            setSelected(row.id)
             onSelect(row)
         }
     }

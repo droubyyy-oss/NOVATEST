@@ -12,6 +12,12 @@ import com.novatv.app.data.MediaItem
 import com.novatv.app.data.StreamSource
 import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivityMovieDetailBinding
+import com.novatv.app.data.EpisodeItem
+import com.novatv.app.data.PlayQueue
+import com.novatv.app.ui.adapters.EpisodeAdapter
+import com.novatv.app.ui.adapters.SeasonTabAdapter
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.launch
 
 class DetailsActivity : AppCompatActivity() {
@@ -21,6 +27,9 @@ class DetailsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMovieDetailBinding
     private var item: MediaItem? = null
+    private var selectedSeason = 1
+    private lateinit var seasonAdapter: SeasonTabAdapter
+    private lateinit var episodeAdapter: EpisodeAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
         com.novatv.app.util.ThemeManager.apply(this)
@@ -30,6 +39,7 @@ class DetailsActivity : AppCompatActivity() {
 
         item = intent.getParcelableExtra("item")
         val m = item ?: return
+        setupSeriesLists()
         render(m)
         loadDetails(m)
 
@@ -59,8 +69,73 @@ class DetailsActivity : AppCompatActivity() {
         binding.tvDuration.text = m.duration.ifBlank { "-" }
         binding.tvGenre.text = listOfNotNull(m.category.takeIf { it.isNotBlank() }, m.source.takeIf { it.isNotBlank() }).joinToString(" • ")
         binding.tvPlot.text = m.description.ifBlank { "لا يوجد وصف متاح حالياً." }
-        binding.tvCastSummary.text = m.subtitle.ifBlank { "" }
+        binding.tvCastSummary.text = ""
+        renderCast(m.subtitle)
+        renderSeasons(m)
         binding.progressMovieDetail.visibility = View.GONE
+    }
+
+    // ---------------------------------------------------------------- cast
+
+    private fun renderCast(cast: String) {
+        val names = cast.split(",", "،", "/", "|").map { it.trim() }.filter { it.isNotBlank() }.distinct().take(25)
+        binding.tvCastHeader.visibility = if (names.isEmpty()) View.GONE else View.VISIBLE
+        binding.castRecycler.visibility = if (names.isEmpty()) View.GONE else View.VISIBLE
+        binding.castRecycler.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        binding.castRecycler.adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = names.size
+            override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val d = resources.displayMetrics.density
+                val tv = android.widget.TextView(parent.context).apply {
+                    setBackgroundResource(R.drawable.bg_pill_button)
+                    setTextColor(0xFFFFFFFF.toInt())
+                    textSize = 12.5f
+                    typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.meme)
+                    setPadding((16 * d).toInt(), (9 * d).toInt(), (16 * d).toInt(), (9 * d).toInt())
+                    isFocusable = true
+                    layoutParams = RecyclerView.LayoutParams(-2, -2).apply { marginEnd = (8 * d).toInt() }
+                }
+                return object : RecyclerView.ViewHolder(tv) {}
+            }
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                (holder.itemView as android.widget.TextView).text = names[position]
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- seasons and episodes
+
+    private fun setupSeriesLists() {
+        seasonAdapter = SeasonTabAdapter(emptyList()) { s ->
+            selectedSeason = s
+            showEpisodes()
+        }
+        binding.rvSeasons.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        binding.rvSeasons.adapter = seasonAdapter
+        episodeAdapter = EpisodeAdapter(emptyList()) { ep -> playFromEpisode(ep) }
+        binding.rvEpisodes.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        binding.rvEpisodes.adapter = episodeAdapter
+    }
+
+    private fun sortedEpisodes(m: MediaItem) =
+        m.episodes.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+
+    private fun renderSeasons(m: MediaItem) {
+        if (m.episodes.isEmpty()) { binding.layoutSeasons.visibility = View.GONE; return }
+        binding.layoutSeasons.visibility = View.VISIBLE
+        val seasons = m.episodes.map { it.seasonNumber }.distinct().sorted()
+        if (selectedSeason !in seasons) selectedSeason = seasons.first()
+        seasonAdapter.submit(seasons)
+        seasonAdapter.select(selectedSeason)
+        binding.rvSeasons.visibility = if (seasons.size > 1) View.VISIBLE else View.GONE
+        showEpisodes()
+    }
+
+    private fun showEpisodes() {
+        val m = item ?: return
+        val eps = sortedEpisodes(m).filter { it.seasonNumber == selectedSeason }
+        binding.tvEpisodesHeader.text = "الحلقات (${eps.size})"
+        episodeAdapter.submit(eps)
     }
 
     private fun loadDetails(m: MediaItem) {
@@ -74,12 +149,12 @@ class DetailsActivity : AppCompatActivity() {
         }
     }
 
-    /** Series: play the first episode and queue the rest for auto-play. */
-    private fun episodesAsItems(m: MediaItem): List<MediaItem> =
-        m.episodes.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber })).map { ep ->
+    /** Every episode of every part, in order, as playable items. */
+    private fun episodesAsItems(m: MediaItem, eps: List<EpisodeItem>): List<MediaItem> =
+        eps.map { ep ->
             m.copy(
                 id = ep.pageUrl.hashCode(),
-                title = "${m.title} — ${ep.title}",
+                title = "${m.title} — ${label(ep)}",
                 pageUrl = ep.pageUrl,
                 imageUrl = ep.posterUrl.ifBlank { m.imageUrl },
                 streamUrl = "",
@@ -91,12 +166,26 @@ class DetailsActivity : AppCompatActivity() {
             )
         }
 
+    private fun label(ep: EpisodeItem) = "الجزء ${ep.seasonNumber} • الحلقة ${ep.episodeNumber}"
+
+    /** Plays this episode; the player knows the whole series for next / previous / parts. */
+    private fun playFromEpisode(ep: EpisodeItem) {
+        val m = item ?: return
+        val all = sortedEpisodes(m)
+        val items = episodesAsItems(m, all)
+        val start = all.indexOf(ep).coerceAtLeast(0)
+        PlayQueue.set(m.title, items, all.map { it.seasonNumber }, all.map { label(it) }, start)
+        playEpisode(items[start])
+    }
+
     private fun resolveAndPlay(m: MediaItem) {
-        if (m.type.name == "SERIES" && m.episodes.isNotEmpty()) {
-            val eps = episodesAsItems(m)
-            playEpisode(eps.first(), ArrayList(eps.drop(1).take(80)))
+        if (m.episodes.isNotEmpty()) {
+            // "Play" starts the first episode of the chosen part.
+            val first = sortedEpisodes(m).firstOrNull { it.seasonNumber == selectedSeason } ?: sortedEpisodes(m).first()
+            playFromEpisode(first)
             return
         }
+        PlayQueue.clear()
         val existing = m.streamUrl
         if (existing.isNotBlank() && (existing.contains(".m3u8") || existing.contains(".mp4") || existing.contains(".mpd"))) {
             openPlayer(m.title, existing); return
@@ -121,7 +210,7 @@ class DetailsActivity : AppCompatActivity() {
         }
     }
 
-    private fun playEpisode(ep: MediaItem, rest: ArrayList<MediaItem>) {
+    private fun playEpisode(ep: MediaItem) {
         Toast.makeText(this, "جاري استخراج رابط الحلقة...", Toast.LENGTH_SHORT).show()
         binding.progressMovieDetail.visibility = View.VISIBLE
         lifecycleScope.launch {
@@ -135,7 +224,7 @@ class DetailsActivity : AppCompatActivity() {
             i.putExtra("title", ep.title)
             i.putExtra("streamUrl", links.first().url)
             i.putParcelableArrayListExtra("streams", ArrayList(links))
-            i.putParcelableArrayListExtra("queue", rest)
+            i.putExtra("series", true)
             startActivity(i)
         }
     }

@@ -92,11 +92,12 @@ class XtreamProvider(private val pl: Playlist) : ContentProvider {
                 val id = item.pageUrl.substringAfterLast(":")
                 val info = JSONObject(get("get_vod_info", "&vod_id=$id")).optJSONObject("info") ?: return@runCatching item
                 item.copy(
-                    description = info.optString("plot").takeIf { it != "null" }.orEmpty().ifBlank { item.description },
-                    year = info.optString("releasedate").take(4).ifBlank { item.year },
-                    duration = info.optString("duration").takeIf { it != "null" }.orEmpty(),
-                    backdropUrl = info.optJSONArray("backdrop_path")?.optString(0)?.ifBlank { null } ?: item.backdropUrl,
-                    subtitle = info.optString("cast").takeIf { it != "null" }.orEmpty()
+                    description = clean(info, "plot", "description").ifBlank { item.description },
+                    year = clean(info, "releasedate", "release_date").take(4).ifBlank { item.year },
+                    duration = clean(info, "duration"),
+                    backdropUrl = backdrop(info) ?: item.backdropUrl,
+                    subtitle = clean(info, "cast", "actors").ifBlank { item.subtitle },
+                    rating = clean(info, "rating").toDoubleOrNull()?.takeIf { it > 0 } ?: item.rating
                 )
             }.getOrDefault(item)
             item.pageUrl.startsWith("xtream:series:") -> runCatching {
@@ -104,33 +105,52 @@ class XtreamProvider(private val pl: Playlist) : ContentProvider {
                 val root = JSONObject(get("get_series_info", "&series_id=$id"))
                 val info = root.optJSONObject("info")
                 val eps = mutableListOf<EpisodeItem>()
-                root.optJSONObject("episodes")?.let { seasons ->
-                    seasons.keys().forEach { season ->
-                        val arr = seasons.optJSONArray(season) ?: return@forEach
-                        for (i in 0 until arr.length()) {
-                            val e = arr.getJSONObject(i)
-                            val ext = e.optString("container_extension").ifBlank { "mp4" }
-                            eps.add(
-                                EpisodeItem(
-                                    title = e.optString("title").ifBlank { "الحلقة ${e.optInt("episode_num")}" },
-                                    episodeNumber = e.optInt("episode_num"),
-                                    seasonNumber = season.toIntOrNull() ?: 1,
-                                    pageUrl = "${pl.server}/series/${pl.username}/${pl.password}/${e.optString("id")}.$ext",
-                                    posterUrl = e.optJSONObject("info")?.optString("movie_image").orEmpty()
-                                )
-                            )
-                        }
+                fun addEpisode(e: JSONObject, seasonKey: String?) {
+                    val ext = e.optString("container_extension").ifBlank { "mp4" }
+                    val season = e.optString("season").toIntOrNull() ?: seasonKey?.toIntOrNull() ?: 1
+                    val num = e.optString("episode_num").toIntOrNull() ?: (eps.count { it.seasonNumber == season } + 1)
+                    val epInfo = e.optJSONObject("info")
+                    eps.add(
+                        EpisodeItem(
+                            title = "الحلقة $num",
+                            episodeNumber = num,
+                            seasonNumber = season,
+                            pageUrl = "${pl.server}/series/${pl.username}/${pl.password}/${e.optString("id")}.$ext",
+                            posterUrl = epInfo?.optString("movie_image")?.takeIf { it.startsWith("http") }.orEmpty()
+                        )
+                    )
+                }
+                // Panels send "episodes" either as {"1":[...],"2":[...]} or as [[...],[...]].
+                when (val raw = root.opt("episodes")) {
+                    is JSONObject -> raw.keys().forEach { key ->
+                        val arr = raw.optJSONArray(key) ?: return@forEach
+                        for (i in 0 until arr.length()) arr.optJSONObject(i)?.let { addEpisode(it, key) }
+                    }
+                    is JSONArray -> for (s in 0 until raw.length()) {
+                        val inner = raw.optJSONArray(s)
+                        if (inner != null) {
+                            for (i in 0 until inner.length()) inner.optJSONObject(i)?.let { addEpisode(it, (s + 1).toString()) }
+                        } else raw.optJSONObject(s)?.let { addEpisode(it, null) }
                     }
                 }
                 item.copy(
-                    description = info?.optString("plot")?.takeIf { it != "null" }.orEmpty().ifBlank { item.description },
-                    backdropUrl = info?.optJSONArray("backdrop_path")?.optString(0)?.ifBlank { null } ?: item.backdropUrl,
-                    episodes = eps
+                    description = info?.let { clean(it, "plot", "description") }.orEmpty().ifBlank { item.description },
+                    backdropUrl = info?.let { backdrop(it) } ?: item.backdropUrl,
+                    subtitle = info?.let { clean(it, "cast", "actors") }.orEmpty().ifBlank { item.subtitle },
+                    year = info?.let { clean(it, "releaseDate", "release_date").take(4) }.orEmpty().ifBlank { item.year },
+                    episodes = eps.distinctBy { it.pageUrl }.sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
                 )
             }.getOrDefault(item)
             else -> item
         }
     }
+
+    private fun clean(o: JSONObject, vararg keys: String): String =
+        keys.asSequence().map { o.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" }.orEmpty()
+
+    private fun backdrop(o: JSONObject): String? =
+        o.optJSONArray("backdrop_path")?.optString(0)?.takeIf { it.startsWith("http") }
+            ?: o.optString("backdrop_path").takeIf { it.startsWith("http") }
 
     override suspend fun loadStreamLinks(item: MediaItem): List<StreamSource> = when {
         item.streamUrl.isNotBlank() -> listOf(StreamSource(item.streamUrl, pl.name))

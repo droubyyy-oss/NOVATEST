@@ -82,9 +82,10 @@ class LiveTvActivity : AppCompatActivity() {
         b.categoriesRecycler.layoutManager = LinearLayoutManager(this)
         b.categoriesRecycler.adapter = catAdapter
 
-        chAdapter = ChannelAdapter(emptyList(), favUrlSet()) { ch ->
-            playChannel(ch)
-            if (receiverMode()) toggleFullscreen(true)
+        chAdapter = ChannelAdapter(emptyList(), favUrlSet(), onLongPress = { ch -> toggleFavorite(ch) }) { ch, again ->
+            // First press: watch it in the small screen. Second press on the same channel: full screen.
+            if (!again) playChannel(ch)
+            if (again || receiverMode()) toggleFullscreen(true)
         }
         b.channelsRecycler.layoutManager = LinearLayoutManager(this)
         b.channelsRecycler.adapter = chAdapter
@@ -94,7 +95,7 @@ class LiveTvActivity : AppCompatActivity() {
         b.btnBackLive.setOnClickListener {
             if (isFullscreen) toggleFullscreen(false) else finish()
         }
-        b.btnLiveFsExit.setOnClickListener { toggleFullscreen(false) }
+        b.btnLiveFsExit.setOnClickListener { toggleFullscreen(false); focusCurrentChannel() }
         b.playerFrame.setOnClickListener { toggleFullscreen(!isFullscreen) }
         b.overlayLiveFullscreen.setOnClickListener { toggleFullscreen(true) }
 
@@ -137,12 +138,18 @@ class LiveTvActivity : AppCompatActivity() {
             }
         })
 
-        b.btnLiveFavorite.setOnClickListener {
-            val ch = currentChannel ?: return@setOnClickListener
-            val nowFav = FavoritesManager.toggle(this, ch)
-            updateFavButton(nowFav)
-            chAdapter.updateFavs(favUrlSet())
-        }
+        b.btnLiveFavorite.setOnClickListener { currentChannel?.let { toggleFavorite(it) } }
+    }
+
+    /** Long press on a channel, the heart button or the red key. */
+    private fun toggleFavorite(ch: MediaItem) {
+        val nowFav = FavoritesManager.toggle(this, ch)
+        if (ch.streamUrl == currentChannel?.streamUrl) updateFavButton(nowFav)
+        chAdapter.updateFavs(favUrlSet())
+        val favs = FavoritesManager.getAll(this).filter { it.type == ContentType.LIVE }
+        categories = categories.map { if (it.id == "fav") LiveCategory("fav", "المفضلة", favs) else it }
+        filterCategoryRows(b.etSearchCategory.text?.toString().orEmpty())
+        Toast.makeText(this, if (nowFav) "تمت إضافة ${ch.title} للمفضلة" else "تمت إزالة ${ch.title} من المفضلة", Toast.LENGTH_SHORT).show()
     }
 
     private fun loadLiveChannels() {
@@ -260,28 +267,62 @@ class LiveTvActivity : AppCompatActivity() {
         val next = currentChannels[((if (idx < 0) 0 else idx + step) + currentChannels.size) % currentChannels.size]
         playChannel(next)
         val num = currentChannels.indexOf(next) + 1
-        Toast.makeText(this, "$num  •  ${next.title}", Toast.LENGTH_SHORT).show()
+        flashFsBar("$num  •  ${next.title}")
     }
 
-    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
-        if (receiverMode() && isFullscreen) {
-            when (keyCode) {
-                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_CHANNEL_UP -> { zap(-1); return true }
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(1); return true }
+    private val hideFsBar = Runnable { b.liveFullscreenControls.visibility = View.GONE }
+
+    /** In full screen the channel name shows for 3 seconds only, then the picture is clean. */
+    private fun flashFsBar(text: String? = null) {
+        if (!isFullscreen) return
+        text?.let { b.tvLiveFsTitle.text = it }
+        b.liveFullscreenControls.visibility = View.VISIBLE
+        b.liveFullscreenControls.removeCallbacks(hideFsBar)
+        b.liveFullscreenControls.postDelayed(hideFsBar, 3000)
+    }
+
+    /** Back from full screen: the remote returns to the channel that is playing. */
+    private fun focusCurrentChannel() {
+        val url = currentChannel?.streamUrl ?: return
+        val pos = chAdapter.positionOf(url)
+        if (pos < 0) { b.channelsRecycler.requestFocus(); return }
+        b.channelsRecycler.scrollToPosition(pos)
+        b.channelsRecycler.post {
+            b.channelsRecycler.findViewHolderForAdapterPosition(pos)?.itemView?.requestFocus()
+                ?: b.channelsRecycler.requestFocus()
+        }
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action != android.view.KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
+        when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_PROG_RED -> { currentChannel?.let { toggleFavorite(it) }; return true }
+            android.view.KeyEvent.KEYCODE_PROG_YELLOW -> if (receiverMode()) { toggleFullscreen(!isFullscreen); return true }
+        }
+        if (isFullscreen) {
+            when (event.keyCode) {
+                // Right = next channel of the same category, Left = previous one.
+                android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_CHANNEL_UP,
+                android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> { zap(1); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN,
+                android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { zap(-1); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> { if (receiverMode()) zap(-1) else flashFsBar(); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (receiverMode()) zap(1) else flashFsBar(); return true }
                 android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
-                android.view.KeyEvent.KEYCODE_PROG_GREEN -> { toggleFullscreen(false); b.channelsRecycler.requestFocus(); return true }
+                android.view.KeyEvent.KEYCODE_PROG_GREEN -> {
+                    if (receiverMode()) { toggleFullscreen(false); focusCurrentChannel() } else flashFsBar()
+                    return true
+                }
             }
         }
-        if (keyCode == android.view.KeyEvent.KEYCODE_PROG_RED) { b.btnLiveFavorite.performClick(); return true }
-        if (keyCode == android.view.KeyEvent.KEYCODE_PROG_YELLOW && receiverMode()) { toggleFullscreen(!isFullscreen); return true }
-        return super.onKeyDown(keyCode, event)
+        return super.dispatchKeyEvent(event)
     }
 
     @Deprecated("Back handling for receiver mode")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
-            isFullscreen && !receiverMode() -> toggleFullscreen(false)
+            isFullscreen && !receiverMode() -> { toggleFullscreen(false); focusCurrentChannel() }
             !isFullscreen && receiverMode() && currentChannel != null -> toggleFullscreen(true)
             else -> super.onBackPressed()
         }
@@ -297,7 +338,14 @@ class LiveTvActivity : AppCompatActivity() {
         b.nowPlayingBox.visibility = v
         b.liveActionsLayout.visibility = v
         b.overlayLiveFullscreen.visibility = v
-        b.liveFullscreenControls.visibility = if (fs) View.VISIBLE else View.GONE
+        b.liveFullscreenControls.visibility = View.GONE
+        b.liveFullscreenControls.removeCallbacks(hideFsBar)
+        if (fs) { b.playerFrame.requestFocus(); flashFsBar(currentChannel?.title) }
+        val ctl = androidx.core.view.WindowInsetsControllerCompat(window, b.root)
+        if (fs) {
+            ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
     }
 
     private fun updateFavButton(isFav: Boolean) {
