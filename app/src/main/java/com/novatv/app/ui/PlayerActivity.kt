@@ -4,10 +4,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -27,7 +25,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.novatv.app.R
 import com.novatv.app.data.AppConfig
@@ -61,9 +58,17 @@ class PlayerActivity : AppCompatActivity() {
     private var speedIndex = 3
 
     private val ui = Handler(Looper.getMainLooper())
+    private var ticks = 0
     private val ticker = object : Runnable {
-        override fun run() { updateNextFloat(); ui.postDelayed(this, 1000) }
+        override fun run() {
+            updateNextFloat()
+            if (++ticks % 5 == 0) saveProgress()
+            ui.postDelayed(this, 1000)
+        }
     }
+
+    /** The movie / series being watched (for "Continue watching"); null for live channels. */
+    private var show: com.novatv.app.data.MediaItem? = null
 
     private fun ctrl(id: Int): View? = binding.playerView.findViewById(id)
 
@@ -75,6 +80,9 @@ class PlayerActivity : AppCompatActivity() {
         goImmersive()
 
         episodeMode = intent.getBooleanExtra("series", false) && PlayQueue.active
+        @Suppress("DEPRECATION")
+        show = intent.getParcelableExtra("show")
+        if (savedInstanceState == null) currentPosition = intent.getLongExtra("startAt", 0L).coerceAtLeast(0L)
         val title = intent.getStringExtra("title") ?: "ALJOUD+"
         sources = loadSources()
         sourceIndex = savedInstanceState?.getInt(KEY_INDEX, 0)?.coerceIn(0, (sources.size - 1).coerceAtLeast(0)) ?: 0
@@ -131,6 +139,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onStop() {
         super.onStop()
         ui.removeCallbacks(ticker)
+        saveProgress()
         releasePlayer()
     }
 
@@ -146,15 +155,16 @@ class PlayerActivity : AppCompatActivity() {
         binding.btnNextFloat.setOnClickListener { playQueued(PlayQueue.move(1)) }
         binding.btnSwitchServer.setOnClickListener { pickServer() }
 
+        // On the progress bar too, each Left / Right is 10 seconds.
+        (ctrl(androidx.media3.ui.R.id.exo_progress) as? androidx.media3.ui.DefaultTimeBar)?.setKeyTimeIncrement(10_000)
+
         val ep = if (episodeMode) View.VISIBLE else View.GONE
         ctrl(R.id.btnCtrlNext)?.visibility = ep
         ctrl(R.id.btnCtrlEpisodes)?.visibility = ep
         updateLabels()
 
         // Fixed ratios depend on the screen size: redo them after rotation.
-        binding.playerView.addOnLayoutChangeListener { _, l, t, r, bt, ol, ot, or, ob ->
-            if (r - l != or - ol || bt - t != ob - ot) binding.playerView.post { applyRatio() }
-        }
+        com.novatv.app.util.PlayerRatio.follow(binding.playerView) { ratioIndex }
     }
 
     private fun setLabel(textId: Int, text: String) {
@@ -182,29 +192,7 @@ class PlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyRatio() {
-        val pv = binding.playerView
-        val frame = pv.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame) ?: return
-        val lp = frame.layoutParams as? FrameLayout.LayoutParams ?: return
-        val fixed = when (ratioIndex) { 3 -> 16f / 9f; 4 -> 16f / 10f; 5 -> 4f / 3f; 6 -> 3f / 2f; else -> 0f }
-        if (fixed == 0f) {
-            pv.resizeMode = when (ratioIndex) {
-                1 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-            }
-            lp.width = FrameLayout.LayoutParams.MATCH_PARENT
-            lp.height = FrameLayout.LayoutParams.MATCH_PARENT
-        } else {
-            val w = pv.width.toFloat(); val h = pv.height.toFloat()
-            if (w <= 0f || h <= 0f) return
-            pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
-            if (w / h > fixed) { lp.height = h.toInt(); lp.width = (h * fixed).toInt() }
-            else { lp.width = w.toInt(); lp.height = (w / fixed).toInt() }
-        }
-        lp.gravity = Gravity.CENTER
-        frame.layoutParams = lp
-    }
+    private fun applyRatio() = com.novatv.app.util.PlayerRatio.apply(binding.playerView, ratioIndex)
 
     private fun pickSpeed() {
         AjDialog.choose(this, "سرعة التشغيل", SPEEDS.map { speedLabel(it) }, speedIndex) { i ->
@@ -348,15 +336,72 @@ class PlayerActivity : AppCompatActivity() {
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (!pv.isControllerFullyVisible && binding.btnNextFloat.visibility != View.VISIBLE) {
                 when (event.keyCode) {
-                    // Controls hidden: left/right jump 10 seconds straight away.
-                    KeyEvent.KEYCODE_DPAD_LEFT -> { player?.seekBack(); pv.showController(); return true }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> { player?.seekForward(); pv.showController(); return true }
+                    // Controls hidden: every press jumps 10 seconds at once, the controls stay closed.
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { jump(-10_000); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { jump(10_000); return true }
                 }
             }
             if (episodeMode && event.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT) { playQueued(PlayQueue.move(1)); return true }
             if (episodeMode && event.keyCode == KeyEvent.KEYCODE_MEDIA_PREVIOUS) { playQueued(PlayQueue.move(-1)); return true }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /**
+     * Remembers where we stopped. A finished movie (or the last episode of a series)
+     * leaves "Continue watching"; a finished episode saves the next one from its start.
+     */
+    private fun saveProgress() {
+        val s = show ?: return
+        val exo = player ?: return
+        if (loadingEpisode) return
+        val dur = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+        val pos = exo.currentPosition
+        val done = pos >= dur * 0.95 || exo.playbackState == Player.STATE_ENDED
+        if (!episodeMode) {
+            if (done) com.novatv.app.data.WatchProgress.remove(this, s)
+            else if (pos >= 5000) com.novatv.app.data.WatchProgress.save(this, s, "", "", pos, dur)
+            return
+        }
+        val i = PlayQueue.index
+        val last = i == PlayQueue.items.size - 1
+        when {
+            done && last -> com.novatv.app.data.WatchProgress.remove(this, s)
+            done -> PlayQueue.items.getOrNull(i + 1)?.let {
+                com.novatv.app.data.WatchProgress.save(this, s, it.pageUrl, PlayQueue.labels.getOrNull(i + 1).orEmpty(), 0L, 0L)
+            }
+            pos >= 5000 -> PlayQueue.current()?.let {
+                com.novatv.app.data.WatchProgress.save(this, s, it.pageUrl, PlayQueue.labels.getOrNull(i).orEmpty(), pos, dur)
+            }
+        }
+    }
+
+    private val hideSeek = Runnable { binding.tvSeekIndicator.visibility = View.GONE }
+
+    /**
+     * 10 seconds back / forward. At the very start "back" stays on this episode;
+     * near the end of an episode "forward" moves on to the next one.
+     */
+    private fun jump(delta: Long) {
+        val exo = player ?: return
+        val dur = exo.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L
+        val target = exo.currentPosition + delta
+        if (delta > 0 && dur > 0 && target >= dur - 1000) {
+            if (episodeMode) { playQueued(PlayQueue.move(1)); return }
+            exo.seekTo(dur); return
+        }
+        exo.seekTo(target.coerceAtLeast(0L).let { if (dur > 0) it.coerceAtMost(dur) else it })
+        binding.tvSeekIndicator.text = (if (delta > 0) "⏩  " else "⏪  ") + fmt(exo.currentPosition) +
+            (if (dur > 0) "  /  " + fmt(dur) else "")
+        binding.tvSeekIndicator.visibility = View.VISIBLE
+        binding.tvSeekIndicator.removeCallbacks(hideSeek)
+        binding.tvSeekIndicator.postDelayed(hideSeek, 1500)
+    }
+
+    private fun fmt(ms: Long): String {
+        val t = ms / 1000
+        return if (t >= 3600) String.format(Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+        else String.format(Locale.US, "%02d:%02d", t / 60, t % 60)
     }
 
     @Deprecated("Back closes the controls first")
@@ -394,6 +439,7 @@ class PlayerActivity : AppCompatActivity() {
                         if (episodeMode) PlayQueue.labels.getOrNull(PlayQueue.index).orEmpty() else "يعمل الآن"
                     Player.STATE_ENDED -> {
                         binding.playerInfo.text = "انتهى التشغيل"
+                        saveProgress()
                         // After the last episode of the last season it wraps to the first episode.
                         if (episodeMode && com.novatv.app.data.UiPrefs.autoNext(this@PlayerActivity)) playQueued(PlayQueue.move(1))
                     }
@@ -490,7 +536,7 @@ class PlayerActivity : AppCompatActivity() {
         private const val KEY_INDEX = "source_index"
         private const val KEY_RATIO = "ratio"
         private const val KEY_SPEED = "speed"
-        private val RATIOS = listOf("افتراضي", "ملء الشاشة", "تكبير", "16:9", "16:10", "4:3", "3:2")
+        private val RATIOS = com.novatv.app.util.PlayerRatio.LABELS
         private val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
     }
 }

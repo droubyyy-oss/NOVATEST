@@ -56,6 +56,8 @@ class LiveTvActivity : AppCompatActivity() {
         runCatching {
             setupRecyclerViews()
             setupSearchAndActions()
+            com.novatv.app.util.PlayerRatio.follow(b.livePlayerView) { liveRatio }
+            b.livePlayerView.post { com.novatv.app.util.PlayerRatio.apply(b.livePlayerView, liveRatio) }
             loadLiveChannels()
         }.onFailure { showError("تعذر فتح البث المباشر", it) }
     }
@@ -270,15 +272,85 @@ class LiveTvActivity : AppCompatActivity() {
         flashFsBar("$num  •  ${next.title}")
     }
 
-    private val hideFsBar = Runnable { b.liveFullscreenControls.visibility = View.GONE }
+    private val hideFsBar = Runnable {
+        val hadFocus = b.liveFullscreenControls.hasFocus()
+        b.liveFullscreenControls.visibility = View.GONE
+        if (hadFocus && isFullscreen) b.playerFrame.requestFocus()
+    }
 
-    /** In full screen the channel name shows for 3 seconds only, then the picture is clean. */
-    private fun flashFsBar(text: String? = null) {
+    /** In full screen the channel name shows for a few seconds only, then the picture is clean. */
+    private fun flashFsBar(text: String? = null, ms: Long = 3000) {
         if (!isFullscreen) return
         text?.let { b.tvLiveFsTitle.text = it }
         b.liveFullscreenControls.visibility = View.VISIBLE
         b.liveFullscreenControls.removeCallbacks(hideFsBar)
-        b.liveFullscreenControls.postDelayed(hideFsBar, 3000)
+        b.liveFullscreenControls.postDelayed(hideFsBar, ms)
+    }
+
+    /** Up key: channel name and the back button at the top of the screen. */
+    private fun showTopBar() {
+        hideRatioBar()
+        val ch = currentChannel ?: return
+        val num = currentChannels.indexOfFirst { it.streamUrl == ch.streamUrl } + 1
+        flashFsBar(if (num > 0) "$num  •  ${ch.title}" else ch.title, 6000)
+        b.btnLiveFsExit.requestFocus()
+    }
+
+    // ---------- Down key: picture size (same choices as movies and series) ----------
+
+    private val prefs by lazy { getSharedPreferences("aljoud_ui", MODE_PRIVATE) }
+    private var liveRatio: Int
+        get() = prefs.getInt("live_ratio", 0)
+        set(v) { prefs.edit().putInt("live_ratio", v).apply() }
+
+    private val hideRatio = Runnable { hideRatioBar() }
+
+    private fun buildRatioBar() {
+        val bar = b.liveRatioBar
+        bar.removeAllViews()
+        val d = resources.displayMetrics.density
+        com.novatv.app.util.PlayerRatio.LABELS.forEachIndexed { i, label ->
+            val chip = android.widget.TextView(this).apply {
+                text = if (i == liveRatio) "✓  $label" else label
+                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 13f
+                typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.meme)
+                gravity = android.view.Gravity.CENTER
+                setBackgroundResource(R.drawable.bg_aj_ctrl)
+                setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
+                isFocusable = true
+                isClickable = true
+                layoutParams = android.widget.LinearLayout.LayoutParams(-2, (40 * d).toInt()).apply { marginEnd = (8 * d).toInt() }
+                setOnClickListener {
+                    liveRatio = i
+                    com.novatv.app.util.PlayerRatio.apply(b.livePlayerView, i)
+                    buildRatioBar()
+                    bar.getChildAt(i)?.requestFocus()
+                    keepRatioBar()
+                }
+            }
+            bar.addView(chip)
+        }
+    }
+
+    private fun showRatioBar() {
+        b.liveFullscreenControls.visibility = View.GONE
+        buildRatioBar()
+        b.liveRatioScroll.visibility = View.VISIBLE
+        b.liveRatioBar.getChildAt(liveRatio)?.requestFocus()
+        keepRatioBar()
+    }
+
+    private fun keepRatioBar() {
+        b.liveRatioScroll.removeCallbacks(hideRatio)
+        b.liveRatioScroll.postDelayed(hideRatio, 6000)
+    }
+
+    private fun hideRatioBar() {
+        if (b.liveRatioScroll.visibility != View.VISIBLE) return
+        b.liveRatioScroll.removeCallbacks(hideRatio)
+        b.liveRatioScroll.visibility = View.GONE
+        if (isFullscreen) b.playerFrame.requestFocus()
     }
 
     /** Back from full screen: the remote returns to the channel that is playing. */
@@ -299,21 +371,36 @@ class LiveTvActivity : AppCompatActivity() {
             android.view.KeyEvent.KEYCODE_PROG_RED -> { currentChannel?.let { toggleFavorite(it) }; return true }
             android.view.KeyEvent.KEYCODE_PROG_YELLOW -> if (receiverMode()) { toggleFullscreen(!isFullscreen); return true }
         }
-        if (isFullscreen) {
-            when (event.keyCode) {
-                // Right = next channel of the same category, Left = previous one.
-                android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_CHANNEL_UP,
-                android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> { zap(1); return true }
-                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN,
-                android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { zap(-1); return true }
-                android.view.KeyEvent.KEYCODE_DPAD_UP -> { if (receiverMode()) zap(-1) else flashFsBar(); return true }
-                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (receiverMode()) zap(1) else flashFsBar(); return true }
-                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
-                android.view.KeyEvent.KEYCODE_PROG_GREEN -> {
-                    if (receiverMode()) { toggleFullscreen(false); focusCurrentChannel() } else flashFsBar()
-                    return true
-                }
+        if (!isFullscreen) return super.dispatchKeyEvent(event)
+
+        val code = event.keyCode
+        // The picture-size bar is open: arrows move between choices, OK picks, Up closes it.
+        if (b.liveRatioScroll.visibility == View.VISIBLE) {
+            keepRatioBar()
+            return when (code) {
+                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { hideRatioBar(); true }
+                else -> super.dispatchKeyEvent(event)
             }
+        }
+        // The top bar has focus: OK presses its back button, Down closes it.
+        if (b.liveFullscreenControls.visibility == View.VISIBLE && b.btnLiveFsExit.hasFocus()) {
+            when (code) {
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> return super.dispatchKeyEvent(event)
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { hideFsBar.run(); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_UP -> { flashFsBar(ms = 6000); return true }
+            }
+        }
+        when (code) {
+            // Right = next channel of the same category, Left = previous one.
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_CHANNEL_UP,
+            android.view.KeyEvent.KEYCODE_MEDIA_NEXT -> { zap(1); return true }
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN,
+            android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { zap(-1); return true }
+            android.view.KeyEvent.KEYCODE_DPAD_UP -> { showTopBar(); return true }
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { showRatioBar(); return true }
+            // OK in the middle: back to the channel list.
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+            android.view.KeyEvent.KEYCODE_PROG_GREEN -> { toggleFullscreen(false); focusCurrentChannel(); return true }
         }
         return super.dispatchKeyEvent(event)
     }
@@ -322,11 +409,14 @@ class LiveTvActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
+            isFullscreen && b.liveRatioScroll.visibility == View.VISIBLE -> hideRatioBar()
             isFullscreen && !receiverMode() -> { toggleFullscreen(false); focusCurrentChannel() }
             !isFullscreen && receiverMode() && currentChannel != null -> toggleFullscreen(true)
             else -> super.onBackPressed()
         }
     }
+
+    private var normalPadding: IntArray? = null
 
     private fun toggleFullscreen(fs: Boolean) {
         isFullscreen = fs
@@ -340,12 +430,34 @@ class LiveTvActivity : AppCompatActivity() {
         b.overlayLiveFullscreen.visibility = v
         b.liveFullscreenControls.visibility = View.GONE
         b.liveFullscreenControls.removeCallbacks(hideFsBar)
+        b.liveRatioScroll.removeCallbacks(hideRatio)
+        b.liveRatioScroll.visibility = View.GONE
+
+        // Full screen: black edges, no app colour around the picture.
+        val box = b.mainContentContainer
+        if (normalPadding == null) normalPadding = intArrayOf(box.paddingLeft, box.paddingTop, box.paddingRight, box.paddingBottom)
+        if (fs) {
+            box.setPadding(0, 0, 0, 0)
+            b.liveRootLayout.setBackgroundColor(android.graphics.Color.BLACK)
+            b.playerFrame.setBackgroundColor(android.graphics.Color.BLACK)
+        } else {
+            normalPadding?.let { box.setPadding(it[0], it[1], it[2], it[3]) }
+            b.liveRootLayout.background = androidx.core.content.ContextCompat.getDrawable(this, themeBackground())
+            b.playerFrame.setBackgroundResource(R.drawable.bg_panel_card)
+        }
         if (fs) { b.playerFrame.requestFocus(); flashFsBar(currentChannel?.title) }
         val ctl = androidx.core.view.WindowInsetsControllerCompat(window, b.root)
         if (fs) {
             ctl.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
             ctl.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else ctl.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    }
+
+    /** The theme's own page background (?attr/ajBackground). */
+    private fun themeBackground(): Int {
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(R.attr.ajBackground, tv, true)
+        return tv.resourceId
     }
 
     private fun updateFavButton(isFav: Boolean) {

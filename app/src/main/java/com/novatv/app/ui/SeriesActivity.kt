@@ -43,7 +43,8 @@ class SeriesActivity : AppCompatActivity() {
 
         val cols = if (resources.configuration.screenWidthDp >= 750) 5 else 4
         adapter = VodAdapter(emptyList()) { item ->
-            startActivity(Intent(this, DetailsActivity::class.java).putExtra("item", item))
+            // From "Continue watching" the details page asks: resume or start again.
+            startActivity(Intent(this, DetailsActivity::class.java).putExtra("item", item).putExtra("resume", selectedKey == "cw"))
         }
         b.seriesRecycler.layoutManager = GridLayoutManager(this, cols)
         b.seriesRecycler.adapter = adapter
@@ -52,8 +53,14 @@ class SeriesActivity : AppCompatActivity() {
         loadSeries()
     }
 
+    private lateinit var searchNav: VodSearchNav
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        (::searchNav.isInitialized && searchNav.onKey(event)) || super.dispatchKeyEvent(event)
+
     private fun setupHeader() {
-        b.btnBackSeries.setOnClickListener { finish() }
+        searchNav = VodSearchNav(this, b.btnBackSeries, b.btnSeriesSearchToggle, b.layoutSeriesSearchExpanded, b.etSearchSeries,
+            b.btnSeriesSearchClose, b.spacerSeriesHeader, b.btnSortSeries, b.seriesRecycler).also { it.setup() }
 
         b.btnCatSearchToggleSeries.setOnClickListener {
             b.layoutCatHeaderSeries.visibility = View.GONE
@@ -71,18 +78,6 @@ class SeriesActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) { renderCategories(s?.toString().orEmpty()) }
         })
 
-        b.btnSeriesSearchToggle.setOnClickListener {
-            b.btnSeriesSearchToggle.visibility = View.GONE
-            b.spacerSeriesHeader.visibility = View.GONE
-            b.layoutSeriesSearchExpanded.visibility = View.VISIBLE
-            b.etSearchSeries.requestFocus()
-        }
-        b.btnSeriesSearchClose.setOnClickListener {
-            b.etSearchSeries.setText("")
-            b.layoutSeriesSearchExpanded.visibility = View.GONE
-            b.btnSeriesSearchToggle.visibility = View.VISIBLE
-            b.spacerSeriesHeader.visibility = View.VISIBLE
-        }
         b.etSearchSeries.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -101,7 +96,7 @@ class SeriesActivity : AppCompatActivity() {
         super.onResume()
         run {
             renderCategories(b.etSearchCategorySeries.text?.toString().orEmpty())
-            if (selectedKey == "fav") selectCategory("fav")
+            if (selectedKey == "fav" || selectedKey == "cw") selectCategory(selectedKey)
         }
     }
 
@@ -125,6 +120,7 @@ class SeriesActivity : AppCompatActivity() {
         val rows = buildList {
             add(Triple("all", "الكل (جميع المصادر)", allItems.size))
             add(Triple("fav", "المفضلة", favs.size))
+            add(Triple("cw", "أكمل المشاهدة", continueList().size))
             // sources (free content) or the subscription's own categories
             grouped.forEach { (key, list) -> if (list.isNotEmpty()) add(Triple(key, key, list.size)) }
         }.filter { filter.isBlank() || it.second.lowercase().contains(filter.trim().lowercase()) }
@@ -143,11 +139,16 @@ class SeriesActivity : AppCompatActivity() {
         }
     }
 
+    /** Started but not finished; the latest first. */
+    private fun continueList() =
+        com.novatv.app.data.WatchProgress.list(this, setOf(ContentType.SERIES)).map { it.show }
+
     private fun selectCategory(key: String) {
         selectedKey = key
         currentList = when (key) {
             "all" -> grouped.values.flatten().distinctBy { it.pageUrl }
             "fav" -> FavoritesManager.getAll(this).filter { it.type == ContentType.SERIES }
+            "cw" -> continueList()
             else -> grouped[key].orEmpty()
         }
         applyFilterAndSort()

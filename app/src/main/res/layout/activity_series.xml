@@ -213,7 +213,7 @@
                         android:textColorHint="#FF64748B"
                         android:gravity="center_vertical|end"
                         android:id="@+id/etSearchSeries"
-                        android:background="@null"
+                        android:background="@drawable/bg_aj_edit_focus"
                         android:nextFocusDown="@id/seriesRecycler"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
@@ -223,6 +223,7 @@
                         android:inputType="text"
                         android:imeOptions="actionSearch"
                         android:fontFamily="@font/meme"
+                        android:paddingStart="6dp"
                         android:paddingEnd="6dp">
                     </EditText>
                     <FrameLayout

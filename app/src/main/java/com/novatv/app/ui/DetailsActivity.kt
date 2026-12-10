@@ -28,6 +28,8 @@ class DetailsActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMovieDetailBinding
     private var item: MediaItem? = null
     private var selectedSeason = 1
+    /** Opened from "Continue watching": ask resume / restart once the details are in. */
+    private var pendingResume = false
     private lateinit var seasonAdapter: SeasonTabAdapter
     private lateinit var episodeAdapter: EpisodeAdapter
 
@@ -41,10 +43,12 @@ class DetailsActivity : AppCompatActivity() {
         val m = item ?: return
         setupSeriesLists()
         render(m)
+        pendingResume = intent.getBooleanExtra("resume", false)
         loadDetails(m)
+        if (pendingResume && m.source.isBlank()) { pendingResume = false; playWithResume(m) }
 
         binding.btnBackDetail.setOnClickListener { finish() }
-        binding.btnPlay.setOnClickListener { resolveAndPlay(item ?: m) }
+        binding.btnPlay.setOnClickListener { playWithResume(item ?: m) }
         binding.btnTrailer.visibility = View.GONE
         binding.btnDownloadMovie.visibility = View.GONE
         updateFavIcon(com.novatv.app.data.FavoritesManager.isFavorite(this, m))
@@ -112,7 +116,7 @@ class DetailsActivity : AppCompatActivity() {
         }
         binding.rvSeasons.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         binding.rvSeasons.adapter = seasonAdapter
-        episodeAdapter = EpisodeAdapter(emptyList()) { ep -> playFromEpisode(ep) }
+        episodeAdapter = EpisodeAdapter(emptyList()) { ep -> playEpisodeAsked(ep) }
         binding.rvEpisodes.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         binding.rvEpisodes.adapter = episodeAdapter
     }
@@ -146,6 +150,7 @@ class DetailsActivity : AppCompatActivity() {
             val loaded = runCatching { Repo.loadDetails(m) }.getOrDefault(m)
             item = loaded
             render(loaded)
+            if (pendingResume) { pendingResume = false; playWithResume(loaded) }
         }
     }
 
@@ -169,22 +174,68 @@ class DetailsActivity : AppCompatActivity() {
     private fun label(ep: EpisodeItem) = "الجزء ${ep.seasonNumber} • الحلقة ${ep.episodeNumber}"
 
     /** Plays this episode; the player knows the whole series for next / previous / parts. */
-    private fun playFromEpisode(ep: EpisodeItem) {
+    private fun playFromEpisode(ep: EpisodeItem, startAt: Long = 0L) {
         val m = item ?: return
         val all = sortedEpisodes(m)
         val items = episodesAsItems(m, all)
         val start = all.indexOf(ep).coerceAtLeast(0)
         PlayQueue.set(m.title, items, all.map { it.seasonNumber }, all.map { label(it) }, start)
-        playEpisode(items[start])
+        playEpisode(items[start], startAt)
     }
 
-    private fun resolveAndPlay(m: MediaItem) {
+    // ---------------------------------------------------------------- continue watching
+
+    private fun fmt(ms: Long): String {
+        val t = ms / 1000
+        return if (t >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+        else String.format(java.util.Locale.US, "%02d:%02d", t / 60, t % 60)
+    }
+
+    /** If we stopped part-way before, ask: carry on from there, or start again. */
+    private fun askResume(what: String, position: Long, onResume: () -> Unit, onRestart: () -> Unit) {
+        AjDialog.message(
+            this, "أكمل المشاهدة",
+            "وقفت عند ${fmt(position)} في $what.\nبدك تكمل من مكان ما وقفت ولا تبدأ من جديد؟",
+            primary = "من مكان التوقف", secondary = "من البداية",
+            icon = R.drawable.ic_play_filled, onPrimary = onResume, onSecondary = onRestart
+        )
+    }
+
+    /** The Play button (and opening from "Continue watching"). */
+    private fun playWithResume(m: MediaItem) {
+        val saved = com.novatv.app.data.WatchProgress.get(this, m)
         if (m.episodes.isNotEmpty()) {
-            // "Play" starts the first episode of the chosen part.
-            val first = sortedEpisodes(m).firstOrNull { it.seasonNumber == selectedSeason } ?: sortedEpisodes(m).first()
-            playFromEpisode(first)
+            val eps = sortedEpisodes(m)
+            val ep = saved?.let { s -> eps.firstOrNull { it.pageUrl == s.episodeUrl } }
+            if (ep == null || saved == null) {
+                // "Play" starts the first episode of the chosen part.
+                playFromEpisode(eps.firstOrNull { it.seasonNumber == selectedSeason } ?: eps.first())
+            } else if (saved.position < 5000) {
+                playFromEpisode(ep) // next episode was saved: start it
+            } else {
+                askResume(label(ep), saved.position, { playFromEpisode(ep, saved.position) }, { playFromEpisode(ep) })
+            }
             return
         }
+        if (saved != null && saved.position >= 5000 && m.type.name != "LIVE") {
+            askResume("الفيلم", saved.position, { resolveAndPlay(m, saved.position) }, { resolveAndPlay(m) })
+        } else resolveAndPlay(m)
+    }
+
+    /** An episode card: ask only when it is the one we stopped in. */
+    private fun playEpisodeAsked(ep: EpisodeItem) {
+        val m = item ?: return
+        val saved = com.novatv.app.data.WatchProgress.get(this, m)
+        if (saved != null && saved.episodeUrl == ep.pageUrl && saved.position >= 5000) {
+            askResume(label(ep), saved.position, { playFromEpisode(ep, saved.position) }, { playFromEpisode(ep) })
+        } else playFromEpisode(ep)
+    }
+
+    private var startAt = 0L
+
+    private fun resolveAndPlay(m: MediaItem, from: Long = 0L) {
+        startAt = from
+        if (m.episodes.isNotEmpty()) { playWithResume(m); return }
         PlayQueue.clear()
         val existing = m.streamUrl
         if (existing.isNotBlank() && (existing.contains(".m3u8") || existing.contains(".mp4") || existing.contains(".mpd"))) {
@@ -210,7 +261,7 @@ class DetailsActivity : AppCompatActivity() {
         }
     }
 
-    private fun playEpisode(ep: MediaItem) {
+    private fun playEpisode(ep: MediaItem, from: Long = 0L) {
         Toast.makeText(this, "جاري استخراج رابط الحلقة...", Toast.LENGTH_SHORT).show()
         binding.progressMovieDetail.visibility = View.VISIBLE
         lifecycleScope.launch {
@@ -225,6 +276,8 @@ class DetailsActivity : AppCompatActivity() {
             i.putExtra("streamUrl", links.first().url)
             i.putParcelableArrayListExtra("streams", ArrayList(links))
             i.putExtra("series", true)
+            i.putExtra("startAt", from)
+            item?.let { i.putExtra("show", it.copy(episodes = emptyList(), streams = emptyList(), description = it.description.take(400))) }
             startActivity(i)
         }
     }
@@ -234,6 +287,11 @@ class DetailsActivity : AppCompatActivity() {
         i.putExtra("title", title)
         i.putExtra("streamUrl", url)
         if (links.isNotEmpty()) i.putParcelableArrayListExtra("streams", ArrayList(links))
+        i.putExtra("startAt", startAt)
+        item?.takeIf { it.type.name != "LIVE" }?.let {
+            i.putExtra("show", it.copy(episodes = emptyList(), streams = emptyList(), description = it.description.take(400)))
+        }
+        startAt = 0L
         startActivity(i)
     }
 }

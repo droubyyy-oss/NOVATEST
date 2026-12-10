@@ -46,7 +46,7 @@ object AjDialog {
         return Handle(d, b)
     }
 
-    private fun buttons(h: Handle, primary: String?, secondary: String?, onPrimary: ((Handle) -> Unit)?, autoDismiss: Boolean) {
+    private fun buttons(h: Handle, primary: String?, secondary: String?, onPrimary: ((Handle) -> Unit)?, autoDismiss: Boolean, onSecondary: (() -> Unit)? = null) {
         val b = h.binding
         if (primary == null && secondary == null) return
         b.ajDialogButtons.visibility = View.VISIBLE
@@ -59,7 +59,7 @@ object AjDialog {
         } else b.ajDialogPrimary.visibility = View.GONE
         if (secondary != null) {
             b.ajDialogSecondary.text = secondary
-            b.ajDialogSecondary.setOnClickListener { h.dismiss() }
+            b.ajDialogSecondary.setOnClickListener { h.dismiss(); onSecondary?.invoke() }
         } else b.ajDialogSecondary.visibility = View.GONE
     }
 
@@ -86,13 +86,13 @@ object AjDialog {
     fun message(
         act: Activity, title: String, message: String,
         primary: String? = "حسناً", secondary: String? = null,
-        icon: Int? = null, onPrimary: (() -> Unit)? = null
+        icon: Int? = null, onPrimary: (() -> Unit)? = null, onSecondary: (() -> Unit)? = null
     ): Handle {
         val h = base(act, title, icon)
         h.binding.ajDialogMessage.text = message
         h.binding.ajDialogMessage.visibility = View.VISIBLE
         h.binding.ajDialogScroll.visibility = View.VISIBLE
-        buttons(h, primary, secondary, { onPrimary?.invoke() }, true)
+        buttons(h, primary, secondary, { onPrimary?.invoke() }, true, onSecondary)
         h.dialog.show()
         h.binding.ajDialogPrimary.requestFocus()
         return h

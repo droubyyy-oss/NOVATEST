@@ -43,7 +43,8 @@ class MoviesActivity : AppCompatActivity() {
 
         val cols = if (resources.configuration.screenWidthDp >= 750) 5 else 4
         adapter = VodAdapter(emptyList()) { item ->
-            startActivity(Intent(this, DetailsActivity::class.java).putExtra("item", item))
+            // From "Continue watching" the details page asks: resume or start again.
+            startActivity(Intent(this, DetailsActivity::class.java).putExtra("item", item).putExtra("resume", selectedKey == "cw"))
         }
         b.moviesRecycler.layoutManager = GridLayoutManager(this, cols)
         b.moviesRecycler.adapter = adapter
@@ -52,8 +53,14 @@ class MoviesActivity : AppCompatActivity() {
         loadMovies()
     }
 
+    private lateinit var searchNav: VodSearchNav
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        (::searchNav.isInitialized && searchNav.onKey(event)) || super.dispatchKeyEvent(event)
+
     private fun setupHeader() {
-        b.btnBackMovies.setOnClickListener { finish() }
+        searchNav = VodSearchNav(this, b.btnBackMovies, b.btnMovieSearchToggle, b.layoutMovieSearchExpanded, b.etSearchMovies,
+            b.btnMovieSearchClose, b.spacerMovieHeader, b.btnSortMovies, b.moviesRecycler).also { it.setup() }
 
         b.btnCatSearchToggleMovies.setOnClickListener {
             b.layoutCatHeaderMovies.visibility = View.GONE
@@ -73,18 +80,6 @@ class MoviesActivity : AppCompatActivity() {
             }
         })
 
-        b.btnMovieSearchToggle.setOnClickListener {
-            b.btnMovieSearchToggle.visibility = View.GONE
-            b.spacerMovieHeader.visibility = View.GONE
-            b.layoutMovieSearchExpanded.visibility = View.VISIBLE
-            b.etSearchMovies.requestFocus()
-        }
-        b.btnMovieSearchClose.setOnClickListener {
-            b.etSearchMovies.setText("")
-            b.layoutMovieSearchExpanded.visibility = View.GONE
-            b.btnMovieSearchToggle.visibility = View.VISIBLE
-            b.spacerMovieHeader.visibility = View.VISIBLE
-        }
         b.etSearchMovies.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -106,7 +101,7 @@ class MoviesActivity : AppCompatActivity() {
         super.onResume()
         run {
             renderCategories(b.etSearchCategoryMovies.text?.toString().orEmpty())
-            if (selectedKey == "fav") selectCategory("fav")
+            if (selectedKey == "fav" || selectedKey == "cw") selectCategory(selectedKey)
         }
     }
 
@@ -134,6 +129,7 @@ class MoviesActivity : AppCompatActivity() {
         val rows = buildList {
             add(Triple("all", "الكل (جميع المصادر)", allItems.size))
             add(Triple("fav", "المفضلة", favs.size))
+            add(Triple("cw", "أكمل المشاهدة", continueList().size))
             // sources (free content) or the subscription's own categories
             grouped.forEach { (key, list) -> if (list.isNotEmpty()) add(Triple(key, key, list.size)) }
         }.filter { filter.isBlank() || it.second.lowercase().contains(filter.trim().lowercase()) }
@@ -152,11 +148,16 @@ class MoviesActivity : AppCompatActivity() {
         }
     }
 
+    /** Started but not finished; the latest first. */
+    private fun continueList() =
+        com.novatv.app.data.WatchProgress.list(this, setOf(ContentType.MOVIE, ContentType.KIDS)).map { it.show }
+
     private fun selectCategory(key: String) {
         selectedKey = key
         currentList = when (key) {
             "all" -> grouped.values.flatten().distinctBy { it.pageUrl }
             "fav" -> FavoritesManager.getAll(this).filter { it.type == ContentType.MOVIE || it.type == ContentType.KIDS }
+            "cw" -> continueList()
             else -> grouped[key].orEmpty()
         }
         applyFilterAndSort()
