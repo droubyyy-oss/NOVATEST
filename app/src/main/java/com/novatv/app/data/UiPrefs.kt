@@ -48,9 +48,52 @@ object UiPrefs {
     fun uiScaleIndex(ctx: Context) = p(ctx).getInt("uiscale", 0).coerceIn(0, uiScales.size - 1)
     fun setUiScaleIndex(ctx: Context, v: Int) = p(ctx).edit().putInt("uiscale", v).apply()
 
+    /** Player buffering: 0 = Turbo Instant, 1 = Deep Buffer (50s), 2 = Balanced */
+    fun playerMode(ctx: Context) = p(ctx).getInt("pmode", 2)
+    fun setPlayerMode(ctx: Context, v: Int) = p(ctx).edit().putInt("pmode", v).apply()
+    val playerModeLabels = listOf(
+        "تشغيل لحظي فائق (Turbo Instant) — تشغيل فوري مع استهلاك أعلى للإنترنت",
+        "بافر عميق (Deep Buffer) — تخزين مؤقت 50 ثانية، للإنترنت الضعيف والمتقطع",
+        "متوازن (Balanced) — توازن بين سرعة التشغيل واستقرار البث"
+    )
+
+    /** Live stream format for Xtream playlists: 0 = M3U8 (HLS), 1 = TS */
+    fun liveFormat(ctx: Context) = p(ctx).getInt("lformat", 0)
+    fun setLiveFormat(ctx: Context, v: Int) = p(ctx).edit().putInt("lformat", v).apply()
+    val liveFormatLabels = listOf("M3U8 (HLS) — بث تكيفي وأكثر استقراراً", "TS (MPEG-TS) — بث مباشر")
+
+    /** Live TV view: 0 = classic columns, 1 = smart receiver (full screen) */
+    fun liveView(ctx: Context) = p(ctx).getInt("lview", 0)
+    fun setLiveView(ctx: Context, v: Int) = p(ctx).edit().putInt("lview", v).apply()
+    val liveViewLabels = listOf(
+        "النمط الكلاسيكي — أعمدة مقسّمة (الافتراضي)",
+        "نمط الرسيفر الذكي — ملء الشاشة، والقائمة بزر OK والأزرار الملوّنة"
+    )
+
+    /** Network for downloads: 0 = all, 1 = Wi-Fi only, 2 = mobile data only */
+    fun downloadNet(ctx: Context) = p(ctx).getInt("dlnet", 0)
+    fun setDownloadNet(ctx: Context, v: Int) = p(ctx).edit().putInt("dlnet", v).apply()
+    val downloadNetLabels = listOf(
+        "الكل — واي فاي وبيانات الهاتف",
+        "واي فاي فقط — لا يستهلك من باقة بيانات الهاتف",
+        "بيانات الهاتف فقط"
+    )
+
+    /** Family mode: hide adult (+18) titles and channels */
+    fun familyMode(ctx: Context) = p(ctx).getBoolean("family", false)
+    fun setFamilyMode(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("family", v).apply()
+
+    fun autoNext(ctx: Context) = p(ctx).getBoolean("autonext", true)
+    fun setAutoNext(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("autonext", v).apply()
+
     /** 0 = fit, 1 = fill, 2 = zoom. Used by the player. */
     fun playerResize(ctx: Context) = p(ctx).getInt("resize", 0)
     fun setPlayerResize(ctx: Context, v: Int) = p(ctx).edit().putInt("resize", v).apply()
 
-    val resizeLabels = listOf("ملاءمة (Fit)", "ملء الشاشة (Fill)", "تكبير (Zoom)")
+    val resizeLabels = listOf(
+        "تناسب الحجم الأصلي (Fit) — يحافظ على أبعاد الصورة الأصلية",
+        "ملء كامل الشاشة (Fill) — يغطي كامل مساحة الشاشة",
+        "تقريب الشاشة (Zoom) — تكبير الصورة لتناسب الشاشة"
+    )
+    val resizeShort = listOf("FIT", "FILL", "ZOOM")
 }

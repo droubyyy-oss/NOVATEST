@@ -35,7 +35,7 @@ class SectionListActivity : AppCompatActivity() {
             i.putExtra("item", item)
             startActivity(i)
         }
-        binding.rvSearchResults.layoutManager = GridLayoutManager(this, 3)
+        binding.rvSearchResults.layoutManager = GridLayoutManager(this, (resources.configuration.screenWidthDp / 125).coerceIn(3, 8))
         binding.rvSearchResults.adapter = adapter
         adapter.submitList(items)
     }

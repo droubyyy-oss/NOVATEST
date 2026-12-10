@@ -101,6 +101,15 @@ class MoviesActivity : AppCompatActivity() {
         }
     }
 
+    /** Coming back from a details page: favorites may have changed. */
+    override fun onResume() {
+        super.onResume()
+        run {
+            renderCategories(b.etSearchCategoryMovies.text?.toString().orEmpty())
+            if (selectedKey == "fav") selectCategory("fav")
+        }
+    }
+
     private fun loadMovies() {
         b.progressMovies.visibility = View.VISIBLE
         lifecycleScope.launch {

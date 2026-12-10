@@ -96,6 +96,15 @@ class SeriesActivity : AppCompatActivity() {
         }
     }
 
+    /** Coming back from a details page: favorites may have changed. */
+    override fun onResume() {
+        super.onResume()
+        run {
+            renderCategories(b.etSearchCategorySeries.text?.toString().orEmpty())
+            if (selectedKey == "fav") selectCategory("fav")
+        }
+    }
+
     private fun loadSeries() {
         b.progressSeries.visibility = View.VISIBLE
         lifecycleScope.launch {

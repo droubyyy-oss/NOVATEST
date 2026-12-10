@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -32,6 +34,9 @@ class PlayerActivity : AppCompatActivity() {
     private var sources: List<StreamSource> = emptyList()
     private var sourceIndex = 0
 
+    /** Next episodes for auto-play (series only). */
+    private val queue = ArrayDeque<com.novatv.app.data.MediaItem>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPlayerBinding.inflate(layoutInflater)
@@ -41,6 +46,8 @@ class PlayerActivity : AppCompatActivity() {
         sources = loadSources()
         sourceIndex = savedInstanceState?.getInt(KEY_INDEX, 0)?.coerceIn(0, (sources.size - 1).coerceAtLeast(0)) ?: 0
 
+        @Suppress("DEPRECATION")
+        intent.getParcelableArrayListExtra<com.novatv.app.data.MediaItem>("queue")?.let { queue.addAll(it) }
         binding.playerTitle.text = title
         binding.playerInfo.text = if (sources.isEmpty()) "لم يتم العثور على رابط تشغيل." else "جاري تجهيز المشغل..."
         binding.btnBackPlayer.setOnClickListener { finish() }
@@ -77,7 +84,9 @@ class PlayerActivity : AppCompatActivity() {
 
     private fun initializePlayer() {
         if (sources.isEmpty()) return
-        val exo = ExoPlayer.Builder(this).build()
+        val exo = ExoPlayer.Builder(this)
+            .setLoadControl(com.novatv.app.util.PlayerTuning.loadControl(this))
+            .build()
         binding.playerView.player = exo
         binding.playerView.resizeMode = when (com.novatv.app.data.UiPrefs.playerResize(this)) {
             1 -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -89,7 +98,10 @@ class PlayerActivity : AppCompatActivity() {
                 when (playbackState) {
                     Player.STATE_BUFFERING -> binding.playerInfo.text = "جاري التحميل..."
                     Player.STATE_READY -> binding.playerInfo.text = "يعمل الآن"
-                    Player.STATE_ENDED -> binding.playerInfo.text = "انتهى التشغيل"
+                    Player.STATE_ENDED -> {
+                        binding.playerInfo.text = "انتهى التشغيل"
+                        if (com.novatv.app.data.UiPrefs.autoNext(this@PlayerActivity) && queue.isNotEmpty()) playNext(exo)
+                    }
                     Player.STATE_IDLE -> {}
                 }
             }
@@ -112,6 +124,30 @@ class PlayerActivity : AppCompatActivity() {
         })
         player = exo
         playCurrentSource(exo)
+    }
+
+    /** Auto-play: fetch the next episode's links and continue in the same player. */
+    private fun playNext(exo: ExoPlayer) {
+        val next = queue.removeFirst()
+        binding.playerTitle.text = next.title
+        binding.playerInfo.text = "جاري تشغيل الحلقة التالية..."
+        Toast.makeText(this, "الحلقة التالية: ${next.title}", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            run {
+                val links = runCatching { com.novatv.app.data.source.Repo.loadStreamLinks(next) }.getOrDefault(emptyList())
+                    .filter { it.url.isNotBlank() }
+                if (links.isEmpty()) {
+                    binding.playerInfo.text = "تعذر تشغيل الحلقة التالية"
+                    if (queue.isNotEmpty()) playNext(exo)
+                } else {
+                    sources = links
+                    sourceIndex = 0
+                    currentPosition = 0L
+                    playWhenReady = true
+                    playCurrentSource(exo)
+                }
+            }
+        }
     }
 
     private fun playCurrentSource(exo: ExoPlayer) {

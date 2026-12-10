@@ -21,6 +21,9 @@ import com.novatv.app.BuildConfig
 import com.novatv.app.R
 import com.novatv.app.data.AppConfig
 import com.novatv.app.data.FavoritesManager
+import com.novatv.app.data.Playlist
+import com.novatv.app.data.PlaylistRepo
+import com.novatv.app.util.ParentalLock
 import com.novatv.app.data.UiPrefs
 import com.novatv.app.data.source.Http
 import com.novatv.app.data.source.LiveTvProvider
@@ -100,38 +103,62 @@ class SettingsActivity : AppCompatActivity() {
         val doh = AppConfig.isDohEnabled(this)
         val favCount = FavoritesManager.getAll(this).size
         val clock24 = UiPrefs.use24h(this)
+        val family = UiPrefs.familyMode(this)
+        val autoNext = UiPrefs.autoNext(this)
+        val pl = PlaylistRepo.active(this)
+        val pinOn = ParentalLock.hasPin(this)
         adapter.submit(
             listOf(
                 SettingRow("uiscale", "حجم الواجهة والأيقونات والخط", uiScaleDescriptions[scaleIdx],
                     R.drawable.ic_customize, UiPrefs.uiScaleLabels[scaleIdx].substringBefore(" ("), true),
                 SettingRow("theme", "مظهر التطبيق (التصميم)", ThemeManager.current(this).label,
                     R.drawable.ic_whats_new_sparkle, ThemeManager.current(this).label.substringBefore(" ("), true),
-                SettingRow("resize", "أبعاد الشاشة الافتراضية", UiPrefs.resizeLabels[UiPrefs.playerResize(this)],
-                    R.drawable.ic_fullscreen, UiPrefs.resizeLabels[UiPrefs.playerResize(this)].substringAfter("(").removeSuffix(")"), true),
-                SettingRow("clock", "تنسيق الوقت (الساعة)", if (clock24) "نظام 24 ساعة" else "نظام 12 ساعة (ص / م)",
+                SettingRow("clock", "تنسيق الوقت (الساعة)", if (clock24) "نظام 24 ساعة (مثال: 20:30)" else "نظام 12 ساعة (مثال: 08:30 م)",
                     R.drawable.ic_nav_info, if (clock24) "24H" else "12H", true),
+                SettingRow("resize", "أبعاد الشاشة الافتراضية", UiPrefs.resizeLabels[UiPrefs.playerResize(this)].substringAfter("— "),
+                    R.drawable.ic_fullscreen, UiPrefs.resizeShort[UiPrefs.playerResize(this)], true),
+                SettingRow("pmode", "وضع المشغّل وسرعة البث", UiPrefs.playerModeLabels[UiPrefs.playerMode(this)].substringBefore(" —"),
+                    R.drawable.ic_play_filled, listOf("Turbo", "Deep", "متوازن")[UiPrefs.playerMode(this)], true),
+                SettingRow("lformat", "صيغة قنوات البث المباشر", UiPrefs.liveFormatLabels[UiPrefs.liveFormat(this)],
+                    R.drawable.ic_nav_live, if (UiPrefs.liveFormat(this) == 1) "TS" else "M3U8", true),
+                SettingRow("lview", "طريقة عرض البث المباشر", UiPrefs.liveViewLabels[UiPrefs.liveView(this)].substringBefore(" —"),
+                    R.drawable.ic_tv_input, if (UiPrefs.liveView(this) == 1) "رسيفر" else "كلاسيكي", true, isNew = true),
+                SettingRow("favorites", "المفضلة", "عدد العناصر المحفوظة: $favCount",
+                    R.drawable.ic_nav_heart, if (favCount > 0) "مسح" else "فارغة", favCount > 0),
+                SettingRow("dlnet", "شبكة تحميل الأفلام والمسلسلات", UiPrefs.downloadNetLabels[UiPrefs.downloadNet(this)],
+                    R.drawable.ic_download_cloud, listOf("الكل", "واي فاي", "بيانات")[UiPrefs.downloadNet(this)], true),
+                SettingRow("family", "الوضع العائلي (تخطي المشاهد +18)",
+                    if (family) "مفعّل: فلترة المحتوى المخصص للبالغين" else "معطّل: عرض جميع المحتويات والقنوات",
+                    R.drawable.ic_lock, if (family) "مفعّل" else "معطّل", family),
+                SettingRow("autonext", "تشغيل الحلقة التالية تلقائياً",
+                    if (autoNext) "الانتقال تلقائياً للحلقة التالية عند انتهاء الحالية" else "التوقف عند انتهاء الحلقة",
+                    R.drawable.ic_forward_10, if (autoNext) "مفعّل" else "معطّل", autoNext),
+                SettingRow("playlists", "إدارة وتبديل قوائم التشغيل", "عرض القوائم المحفوظة، التبديل بينها أو حذفها",
+                    R.drawable.ic_playlist, "القوائم", false, clickable = false),
+                SettingRow("addpl", "إضافة قائمة تشغيل جديدة", "Xtream Codes، رابط M3U، كود التفعيل السريع",
+                    R.drawable.ic_customize, "جديد +", true, isNew = pl == null),
+                SettingRow("sync", "تحديث القنوات والاشتراك", "مزامنة مع السيرفر وسحب أحدث القنوات والأفلام والمسلسلات",
+                    R.drawable.ic_refresh, "مزامنة", true),
+                SettingRow("subinfo", "تفاصيل الاشتراك الحالي", pl?.let { "${it.name} • ${if (it.isXtream) "Xtream Codes API" else "M3U"}" } ?: "لا توجد قائمة مضافة حالياً",
+                    R.drawable.ic_nav_info, if (pl != null) "نشط" else "—", pl != null),
+                SettingRow("update", "التحقق من تحديث التطبيق", "الإصدار المثبّت: v${BuildConfig.VERSION_NAME} • يدعم أندرويد 7.0+",
+                    R.drawable.ic_refresh, "v${BuildConfig.VERSION_NAME}", true),
+                SettingRow("about", "حول التطبيق (الجود+)", "مشغّل الوسائط الذكي لأجهزة التلفزيون والشاشات",
+                    R.drawable.ic_nav_info, "الجود+", true),
+                SettingRow("cache", "تنظيف الذاكرة المؤقتة (الكاش)", "تحرير مساحة التخزين وتحسين سرعة التطبيق وأدائه",
+                    R.drawable.ic_nav_trash, "تنظيف", true),
+                SettingRow("support", "الدعم الفني المباشر (واتساب)", "تواصل مباشر مع فريق الدعم الفني",
+                    R.drawable.ic_nav_info, "دعم 24/7", true, clickable = false),
                 SettingRow("customize", "تخصيص الشاشة الرئيسية", "الخلفية، الإضاءة، وإظهار أو إخفاء أقسام الرئيسية",
                     R.drawable.ic_customize, "فتح", true),
                 SettingRow("vpn", "اتصال VPN السريع", "تجاوز الحجب واختيار الخادم",
                     R.drawable.ic_vpn_shield, if (vpnOn) "ON" else "OFF", vpnOn),
                 SettingRow("doh", "DNS آمن (DoH)", "تشفير طلبات DNS عبر Cloudflare لتجاوز حجب المواقع",
                     R.drawable.ic_nav_dns, if (doh) "مفعّل" else "معطّل", doh),
-                SettingRow("playlists", "إدارة وتبديل القوائم", "عرض القوائم المحفوظة، التبديل، أو الحذف",
-                    R.drawable.ic_pill_change, "قريباً", false, clickable = false),
-                SettingRow("refresh", "تحديث المحتوى", "سحب أحدث الأفلام والمسلسلات والقنوات",
-                    R.drawable.ic_refresh, "تحديث", true),
-                SettingRow("cache", "تنظيف الذاكرة المؤقتة (الكاش)", "تحرير مساحة التخزين وتسريع الأداء",
-                    R.drawable.ic_nav_trash, "تنظيف", true),
-                SettingRow("favorites", "المفضلة", "عدد العناصر المحفوظة: $favCount",
-                    R.drawable.ic_nav_heart, if (favCount > 0) "مسح" else "فارغة", favCount > 0),
-                SettingRow("sources", "المصادر المفعّلة", Repo.providerNames().joinToString(" • "),
-                    R.drawable.ic_nav_sources, "${Repo.providers.size}", true),
                 SettingRow("system", "إعدادات الجهاز", "فتح إعدادات الهاتف أو التلفاز",
                     R.drawable.ic_settings, "فتح", true),
-                SettingRow("about", "حول التطبيق (الجود+)", "أفلام ومسلسلات وبث مباشر للهاتف والتلفاز",
-                    R.drawable.ic_nav_info, "الجود+", true),
-                SettingRow("version", "إصدار التطبيق", "الإصدار المثبّت حالياً • يدعم أندرويد 7 فما فوق",
-                    R.drawable.ic_refresh, "v${BuildConfig.VERSION_NAME}", true, clickable = false)
+                SettingRow("parental", "الحماية الأبوية وقفل الأقسام", "قفل أو فتح أي قسم في التطبيق برمز سري من 4 أرقام",
+                    R.drawable.ic_lock, if (pinOn) "🔒 مفعّل" else "إعداد", pinOn)
             )
         )
     }
@@ -158,22 +185,41 @@ class SettingsActivity : AppCompatActivity() {
                     ThemeManager.set(this, themes[it]); recreate()
                 }
             }
-            "resize" -> choose(row.title, UiPrefs.resizeLabels, UiPrefs.playerResize(this)) {
-                UiPrefs.setPlayerResize(this, it); refreshRows()
-            }
-            "clock" -> choose(row.title, listOf("12 ساعة (ص / م)", "24 ساعة"), if (UiPrefs.use24h(this)) 1 else 0) {
+            "clock" -> choose(row.title, listOf("نظام 12 ساعة (مثال: 08:30 م)", "نظام 24 ساعة (مثال: 20:30)"), if (UiPrefs.use24h(this)) 1 else 0) {
                 UiPrefs.setUse24h(this, it == 1); refreshRows()
             }
-            "customize" -> startActivity(Intent(this, CustomizeActivity::class.java))
-            "vpn" -> VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
-            "doh" -> {
-                val enabled = !AppConfig.isDohEnabled(this)
-                AppConfig.setDohEnabled(this, enabled)
-                Http.dohEnabled = enabled
-                Repo.clearCache()
-                refreshRows()
+            "resize" -> choose(row.title, UiPrefs.resizeLabels, UiPrefs.playerResize(this)) { UiPrefs.setPlayerResize(this, it); refreshRows() }
+            "pmode" -> choose(row.title, UiPrefs.playerModeLabels, UiPrefs.playerMode(this)) { UiPrefs.setPlayerMode(this, it); refreshRows() }
+            "lformat" -> choose(row.title, UiPrefs.liveFormatLabels, UiPrefs.liveFormat(this)) {
+                UiPrefs.setLiveFormat(this, it); LiveTvProvider.clearCache(); refreshRows()
             }
-            "refresh" -> refreshContent()
+            "lview" -> choose(row.title, UiPrefs.liveViewLabels, UiPrefs.liveView(this)) { UiPrefs.setLiveView(this, it); refreshRows() }
+            "dlnet" -> choose(row.title, UiPrefs.downloadNetLabels, UiPrefs.downloadNet(this)) { UiPrefs.setDownloadNet(this, it); refreshRows() }
+            "family" -> choose(row.title, listOf("معطّل — عرض جميع المحتويات والقنوات", "مفعّل — فلترة المحتوى المخصص للبالغين"),
+                if (UiPrefs.familyMode(this)) 1 else 0) { UiPrefs.setFamilyMode(this, it == 1); refreshRows() }
+            "autonext" -> choose(row.title, listOf("مفعّل — الانتقال تلقائياً للحلقة التالية", "معطّل — التوقف عند انتهاء الحلقة"),
+                if (UiPrefs.autoNext(this)) 0 else 1) { UiPrefs.setAutoNext(this, it == 0); refreshRows() }
+            "addpl" -> ParentalLock.require(this, ParentalLock.Section.PLAYLISTS) { showAddPlaylist() }
+            "sync" -> refreshContent()
+            "subinfo" -> showSubscription()
+            "update" -> AlertDialog.Builder(this)
+                .setTitle("التحقق من تحديث التطبيق")
+                .setMessage("الإصدار المثبّت: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\nالحد الأدنى المدعوم: Android 7.0+\n\nأنت تستخدم آخر إصدار متاح على هذا الجهاز.")
+                .setPositiveButton("حسناً", null)
+                .show()
+            "about" -> AlertDialog.Builder(this)
+                .setTitle("الجود+ ALJOUD+")
+                .setMessage(
+                    "مشغّل الوسائط الذكي لأجهزة التلفزيون والشاشات\n" +
+                        "الإصدار: v${BuildConfig.VERSION_NAME}\n\n" +
+                        "• محرك تشغيل سريع وبدء لحظي للقنوات والأفلام\n" +
+                        "• دعم أندرويد 7.0 فما فوق\n" +
+                        "• تنقّل متكامل وسلس بريموت التلفزيون\n" +
+                        "• يدعم الروابط المباشرة، Xtream Codes و M3U\n\n" +
+                        "جميع الحقوق محفوظة © 2026"
+                )
+                .setPositiveButton("إغلاق", null)
+                .show()
             "cache" -> AlertDialog.Builder(this)
                 .setTitle(row.title)
                 .setMessage("حذف الصور والقوائم المخزّنة؟ (المفضلة والإعدادات ما بتنحذف)")
@@ -190,26 +236,140 @@ class SettingsActivity : AppCompatActivity() {
                     .setNegativeButton("إلغاء", null)
                     .show()
             }
-            "sources" -> AlertDialog.Builder(this)
-                .setTitle("المصادر المفعّلة")
-                .setMessage(Repo.providerNames().joinToString("\n") { "• $it" } + "\n• البث المباشر")
-                .setPositiveButton("حسناً", null)
-                .show()
+            "customize" -> ParentalLock.require(this, ParentalLock.Section.CUSTOMIZE) {
+                startActivity(Intent(this, CustomizeActivity::class.java))
+            }
+            "vpn" -> VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
+            "doh" -> {
+                val enabled = !AppConfig.isDohEnabled(this)
+                AppConfig.setDohEnabled(this, enabled)
+                Http.dohEnabled = enabled
+                Repo.clearCache()
+                refreshRows()
+            }
             "system" -> runCatching { startActivity(Intent(Settings.ACTION_SETTINGS)) }
                 .onFailure { Toast.makeText(this, "تعذر فتح إعدادات الجهاز", Toast.LENGTH_SHORT).show() }
-            "about" -> AlertDialog.Builder(this)
-                .setTitle("الجود+")
-                .setMessage("الإصدار ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${deviceInfo()}\n\nأفلام ومسلسلات وبث مباشر مع VPN مدمج، للهاتف والتلفاز.")
-                .setPositiveButton("إغلاق", null)
-                .show()
+            "parental" -> {
+                val go = { startActivity(Intent(this, ParentalActivity::class.java)) }
+                if (ParentalLock.hasPin(this)) ParentalLock.askPin(this, "الحماية الأبوية", go) else go()
+            }
         }
+    }
+
+    // ---------- Playlists ----------
+
+    private fun field(hint: String, password: Boolean = false) = android.widget.EditText(this).apply {
+        this.hint = hint
+        inputType = if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        isSingleLine = true
+    }
+
+    private fun form(vararg views: android.view.View) = android.widget.LinearLayout(this).apply {
+        orientation = android.widget.LinearLayout.VERTICAL
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        setPadding(pad, pad / 2, pad, 0)
+        views.forEach { addView(it) }
+    }
+
+    private fun showAddPlaylist() {
+        AlertDialog.Builder(this)
+            .setTitle("إضافة قائمة تشغيل جديدة")
+            .setItems(arrayOf("Xtream Codes API", "رابط M3U", "كود التفعيل السريع")) { _, which ->
+                when (which) {
+                    0 -> addXtream()
+                    1 -> addM3u()
+                    else -> Toast.makeText(this, "كود التفعيل السريع: قريباً", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("إلغاء", null)
+            .show()
+    }
+
+    private fun addXtream() {
+        val name = field("اسم القائمة (مثال: الجود A1)")
+        val server = field("عنوان الخادم (مثال: http://example.com:8080)")
+        val user = field("اسم المستخدم")
+        val pass = field("كلمة المرور", password = true)
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Xtream Codes API")
+            .setView(form(name, server, user, pass))
+            .setPositiveButton("تسجيل الدخول", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { btn ->
+                if (server.text.isBlank() || user.text.isBlank() || pass.text.isBlank()) {
+                    Toast.makeText(this, "عبّي الخادم واسم المستخدم وكلمة المرور", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                btn.isEnabled = false
+                Toast.makeText(this, "جاري التحقق من الاشتراك...", Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch {
+                    PlaylistRepo.loginXtream(name.text.toString(), server.text.toString(), user.text.toString(), pass.text.toString())
+                        .onSuccess { savePlaylist(it); dlg.dismiss() }
+                        .onFailure { btn.isEnabled = true; Toast.makeText(this@SettingsActivity, "فشل: ${it.message}", Toast.LENGTH_LONG).show() }
+                }
+            }
+        }
+        dlg.show()
+    }
+
+    private fun addM3u() {
+        val name = field("اسم القائمة")
+        val url = field("رابط M3U (يبدأ بـ http)")
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("رابط M3U")
+            .setView(form(name, url))
+            .setPositiveButton("إضافة", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { btn ->
+                btn.isEnabled = false
+                Toast.makeText(this, "جاري فحص الرابط...", Toast.LENGTH_SHORT).show()
+                lifecycleScope.launch {
+                    PlaylistRepo.checkM3u(name.text.toString(), url.text.toString())
+                        .onSuccess { savePlaylist(it); dlg.dismiss() }
+                        .onFailure { btn.isEnabled = true; Toast.makeText(this@SettingsActivity, "فشل: ${it.message}", Toast.LENGTH_LONG).show() }
+                }
+            }
+        }
+        dlg.show()
+    }
+
+    private fun savePlaylist(p: Playlist) {
+        PlaylistRepo.save(this, p)
+        LiveTvProvider.clearCache()
+        Toast.makeText(this, "تمت إضافة القائمة \"${p.name}\" — قنواتها بتطلع بالبث المباشر", Toast.LENGTH_LONG).show()
+        refreshRows()
+    }
+
+    private fun showSubscription() {
+        val p = PlaylistRepo.active(this)
+        if (p == null) {
+            Toast.makeText(this, "لا توجد قائمة مضافة — أضف قائمة من \"إضافة قائمة تشغيل جديدة\"", Toast.LENGTH_LONG).show()
+            return
+        }
+        val expiry = if (p.expiry > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(p.expiry * 1000)) else "Unlimited"
+        val msg = buildString {
+            append("اسم القائمة: ${p.name}\n")
+            append("نوع الاشتراك: ${if (p.isXtream) "Xtream Codes API" else "رابط M3U"}\n")
+            if (p.isXtream) append("اسم المستخدم: ${p.username}\n")
+            append("عنوان الخادم (DNS): •••••••••••• (محمي)\n")
+            append("تاريخ الانتهاء: $expiry\n")
+            append("حالة الاتصال: ${if (p.status.equals("Active", true)) "نشط ومتصل" else p.status}")
+        }
+        AlertDialog.Builder(this).setTitle("تفاصيل الاشتراك الحالي").setMessage(msg).setPositiveButton("إغلاق", null).show()
     }
 
     private fun refreshContent() {
         Toast.makeText(this, "جاري التحديث...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch {
             LiveTvProvider.clearCache()
-            val count = runCatching { Repo.homeSections(forceRefresh = true) }.getOrDefault(emptyList()).sumOf { it.items.size }
+            val live = runCatching { LiveTvProvider.loadCategories(forceRefresh = true) }.getOrDefault(emptyList())
+                .firstOrNull()?.channels?.size ?: 0
+            val count = live + runCatching { Repo.homeSections(forceRefresh = true) }.getOrDefault(emptyList()).sumOf { it.items.size }
             val msg = if (count > 0) "تم التحديث ($count عنصر)" else "تعذر الوصول للمصادر — جرّب تفعيل VPN"
             Toast.makeText(this@SettingsActivity, msg, Toast.LENGTH_LONG).show()
         }

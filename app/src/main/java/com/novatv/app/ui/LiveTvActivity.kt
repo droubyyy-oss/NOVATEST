@@ -84,6 +84,7 @@ class LiveTvActivity : AppCompatActivity() {
 
         chAdapter = ChannelAdapter(emptyList(), favUrlSet()) { ch ->
             playChannel(ch)
+            if (receiverMode()) toggleFullscreen(true)
         }
         b.channelsRecycler.layoutManager = LinearLayoutManager(this)
         b.channelsRecycler.adapter = chAdapter
@@ -158,6 +159,7 @@ class LiveTvActivity : AppCompatActivity() {
                 catAdapter.setSelected(firstCat.id)
                 selectCategory(firstCat.id)
                 firstCat.channels.firstOrNull()?.let { playChannel(it) }
+                if (receiverMode()) toggleFullscreen(true)
             }
           }.onFailure {
             b.progressLiveTv.visibility = View.GONE
@@ -211,6 +213,7 @@ class LiveTvActivity : AppCompatActivity() {
             .setDefaultRequestProperties(mapOf("Accept" to "*/*"))
 
         val exo = player ?: ExoPlayer.Builder(this)
+            .setLoadControl(com.novatv.app.util.PlayerTuning.loadControl(this))
             .setMediaSourceFactory(DefaultMediaSourceFactory(this).setDataSourceFactory(okFactory))
             .build().also { p ->
                 player = p
@@ -244,6 +247,44 @@ class LiveTvActivity : AppCompatActivity() {
         }
         exo.playWhenReady = true
         exo.prepare()
+    }
+
+    // ---------- Smart receiver mode (Settings > طريقة عرض البث المباشر) ----------
+
+    private fun receiverMode() = com.novatv.app.data.UiPrefs.liveView(this) == 1
+
+    /** Moves to the previous/next channel in the current category. */
+    private fun zap(step: Int) {
+        if (currentChannels.isEmpty()) return
+        val idx = currentChannels.indexOfFirst { it.streamUrl == currentChannel?.streamUrl }
+        val next = currentChannels[((if (idx < 0) 0 else idx + step) + currentChannels.size) % currentChannels.size]
+        playChannel(next)
+        val num = currentChannels.indexOf(next) + 1
+        Toast.makeText(this, "$num  •  ${next.title}", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        if (receiverMode() && isFullscreen) {
+            when (keyCode) {
+                android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_CHANNEL_UP -> { zap(-1); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_DOWN, android.view.KeyEvent.KEYCODE_CHANNEL_DOWN -> { zap(1); return true }
+                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER,
+                android.view.KeyEvent.KEYCODE_PROG_GREEN -> { toggleFullscreen(false); b.channelsRecycler.requestFocus(); return true }
+            }
+        }
+        if (keyCode == android.view.KeyEvent.KEYCODE_PROG_RED) { b.btnLiveFavorite.performClick(); return true }
+        if (keyCode == android.view.KeyEvent.KEYCODE_PROG_YELLOW && receiverMode()) { toggleFullscreen(!isFullscreen); return true }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    @Deprecated("Back handling for receiver mode")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        when {
+            isFullscreen && !receiverMode() -> toggleFullscreen(false)
+            !isFullscreen && receiverMode() && currentChannel != null -> toggleFullscreen(true)
+            else -> super.onBackPressed()
+        }
     }
 
     private fun toggleFullscreen(fs: Boolean) {

@@ -99,6 +99,11 @@
             android:screenOrientation="sensorLandscape" />
 
         <activity
+            android:name=".ui.ParentalActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
+        <activity
             android:name=".ui.SectionListActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape" />

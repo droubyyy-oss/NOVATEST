@@ -55,7 +55,8 @@ class SearchActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         adapter = SearchResultAdapter { item -> open(item) }
-        val columns = if (resources.configuration.screenWidthDp >= 900) 5 else 3
+        // cards are about 120dp wide on every screen, so text never gets squeezed
+        val columns = (resources.configuration.screenWidthDp / 125).coerceIn(3, 8)
         binding.rvSearchResults.layoutManager = GridLayoutManager(this, columns)
         binding.rvSearchResults.adapter = adapter
 
@@ -87,6 +88,15 @@ class SearchActivity : AppCompatActivity() {
     }
 
     private fun open(item: MediaItem) {
+        val sec = when (item.type) {
+            ContentType.SERIES -> com.novatv.app.util.ParentalLock.Section.SERIES
+            ContentType.LIVE, ContentType.SPORT -> com.novatv.app.util.ParentalLock.Section.LIVE
+            else -> com.novatv.app.util.ParentalLock.Section.MOVIES
+        }
+        com.novatv.app.util.ParentalLock.require(this, sec) { openUnlocked(item) }
+    }
+
+    private fun openUnlocked(item: MediaItem) {
         if (item.type == ContentType.LIVE && item.streamUrl.isNotBlank()) {
             startActivity(
                 Intent(this, PlayerActivity::class.java)
@@ -123,7 +133,8 @@ class SearchActivity : AppCompatActivity() {
                         runCatching { withContext(Dispatchers.IO) { p.search(q) } }.getOrDefault(emptyList())
                     }.orEmpty()
                     pending--
-                    add(found)
+                    // sites return loose matches; keep only titles that really contain the words typed
+                    add(com.novatv.app.util.ContentFilter.apply(found.filter { com.novatv.app.util.TextNorm.matches(it.title, q) }))
                 }
             }
         }

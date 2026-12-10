@@ -36,11 +36,12 @@ object LiveTvProvider {
 
     fun clearCache() {
         cachedCategories = null
+        com.novatv.app.data.PlaylistRepo.clearCache()
     }
 
     suspend fun loadCategories(forceRefresh: Boolean = false): List<LiveCategory> = withContext(Dispatchers.IO) {
         if (!forceRefresh) {
-            cachedCategories?.let { return@withContext it }
+            cachedCategories?.let { return@withContext familyFiltered(it) }
         }
 
         val playlists = listOf(
@@ -66,6 +67,12 @@ object LiveTvProvider {
         allChannels.addAll(builtInChannels)
 
         val cats = mutableListOf<LiveCategory>()
+        // The user's own subscription (Xtream / M3U) comes first
+        val playlistCats = runCatching {
+            com.novatv.app.data.PlaylistRepo.liveCategories(com.novatv.app.NovaApp.instance)
+        }.getOrDefault(emptyList())
+        cats.addAll(playlistCats)
+        playlistCats.forEach { allChannels.addAll(it.channels) }
         cats.add(LiveCategory("ifilmtv", "قنوات iFilmTV والمميزة", builtInChannels))
 
         fetched.forEach { (catName, list) ->
@@ -78,8 +85,11 @@ object LiveTvProvider {
         val distinctAll = allChannels.distinctBy { it.streamUrl }
         val finalCats = listOf(LiveCategory("all", "كل القنوات", distinctAll)) + cats
         cachedCategories = finalCats
-        finalCats
+        familyFiltered(finalCats)
     }
+
+    private fun familyFiltered(cats: List<LiveCategory>) =
+        cats.map { it.copy(channels = com.novatv.app.util.ContentFilter.apply(it.channels)) }
 
     suspend fun sections(): List<HomeSection> {
         val cats = loadCategories()
@@ -89,9 +99,7 @@ object LiveTvProvider {
     suspend fun search(query: String): List<MediaItem> {
         if (query.isBlank()) return emptyList()
         val all = loadCategories().flatMap { it.channels }.distinctBy { it.streamUrl }
-        return all.filter {
-            com.novatv.app.util.TextNorm.matches(it.title, query) || com.novatv.app.util.TextNorm.matches(it.category, query)
-        }.take(80)
+        return all.filter { com.novatv.app.util.TextNorm.matches(it.title, query) }.take(80)
     }
 
     private fun parseM3u(text: String, category: String): List<MediaItem> {

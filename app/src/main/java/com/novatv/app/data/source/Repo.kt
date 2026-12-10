@@ -32,7 +32,7 @@ object Repo {
 
     suspend fun homeSections(forceRefresh: Boolean = false): List<HomeSection> = withContext(Dispatchers.IO) {
         if (!forceRefresh) {
-            cachedSections?.let { if (it.isNotEmpty()) return@withContext it }
+            cachedSections?.let { if (it.isNotEmpty()) return@withContext familyFiltered(it) }
         }
         val sections = coroutineScope {
             val vod = providers.map { p ->
@@ -42,8 +42,12 @@ object Repo {
             (vod.awaitAll().flatten() + live.await())
         }.filter { it.items.isNotEmpty() }
         if (sections.isNotEmpty()) cachedSections = sections
-        sections
+        familyFiltered(sections)
     }
+
+    /** Family mode (Settings): hide adult titles from every section. */
+    private fun familyFiltered(sections: List<HomeSection>) =
+        sections.map { it.copy(items = com.novatv.app.util.ContentFilter.apply(it.items)) }.filter { it.items.isNotEmpty() }
 
     suspend fun liveSections(): List<HomeSection> = withContext(Dispatchers.IO) {
         runCatching { LiveTvProvider.sections() }.getOrDefault(emptyList())

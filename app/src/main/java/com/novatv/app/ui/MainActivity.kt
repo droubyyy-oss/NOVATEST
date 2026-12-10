@@ -171,6 +171,12 @@ class MainActivity : AppCompatActivity() {
     /** Keeps the top bar on one line on every screen: drops labels/date when it does not fit. */
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    /** Expiry of the user's subscription (Xtream), or Unlimited. */
+    private fun expiryText(): String {
+        val exp = com.novatv.app.data.PlaylistRepo.active(this)?.expiry ?: 0L
+        return if (exp > 0) SimpleDateFormat("dd/MM/yyyy", Locale.US).format(Date(exp * 1000)) else "Unlimited"
+    }
+
     private fun fitTopBar() {
         val bar = b.topBar
         bar.post {
@@ -190,8 +196,8 @@ class MainActivity : AppCompatActivity() {
             b.btnHomeRate.text = "قيّم"; b.btnHomeWhatsNew.text = "ما الجديد"; b.btnHomeCustomize.text = "تخصيص"
             b.tvClockDate.visibility = if (UiPrefs.showClock(this)) View.VISIBLE else View.GONE
             b.tvExpiry.visibility = View.VISIBLE
-            b.tvExpiry.text = "Expiry: Unlimited"
-            if (overflows()) b.tvExpiry.text = "Unlimited"
+            b.tvExpiry.text = "Expiry: ${expiryText()}"
+            if (overflows()) b.tvExpiry.text = expiryText()
             if (overflows()) { b.btnHomeWhatsNew.text = ""; b.btnHomeCustomize.text = ""; b.btnHomeWhatsNew.compoundDrawablePadding = 0; b.btnHomeCustomize.compoundDrawablePadding = 0 }
             if (overflows()) { b.btnHomeRate.text = ""; b.btnHomeRate.compoundDrawablePadding = 0 }
             if (overflows()) b.tvExpiry.visibility = View.GONE
@@ -203,13 +209,13 @@ class MainActivity : AppCompatActivity() {
     // ---------- Sidebar ----------
 
     private fun setupSidebar() {
-        b.navLive.setOnClickListener { open(LiveTvActivity::class.java) }
-        b.navMovies.setOnClickListener { open(MoviesActivity::class.java) }
-        b.navSeries.setOnClickListener { open(SeriesActivity::class.java) }
+        b.navLive.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.LIVE, LiveTvActivity::class.java) }
+        b.navMovies.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.MOVIES, MoviesActivity::class.java) }
+        b.navSeries.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.SERIES, SeriesActivity::class.java) }
         b.navSearch.setOnClickListener { open(SearchActivity::class.java) }
-        b.navSettings.setOnClickListener { open(SettingsActivity::class.java) }
+        b.navSettings.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.SETTINGS, SettingsActivity::class.java) }
         // "Change playlist": placeholder for now, wired up later
-        b.navChangeList.setOnClickListener { }
+        b.navChangeList.setOnClickListener { com.novatv.app.util.ParentalLock.require(this, com.novatv.app.util.ParentalLock.Section.PLAYLISTS) { } }
         b.navRefresh.setOnClickListener { loadHome(forceRefresh = true) }
         b.navExit.setOnClickListener {
             AlertDialog.Builder(this)
@@ -222,6 +228,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun open(cls: Class<*>) = startActivity(Intent(this, cls))
+
+    /** Opens a screen, asking for the parental PIN first if that section is locked. */
+    private fun openLocked(section: com.novatv.app.util.ParentalLock.Section, cls: Class<*>) =
+        com.novatv.app.util.ParentalLock.require(this, section) { open(cls) }
 
     // ---------- Top bar ----------
 
@@ -240,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         // TV inputs (HDMI / AV): only meaningful on Android TV, hidden on phones
         b.btnTvInputs.visibility = if (isTv()) View.VISIBLE else View.GONE
         b.btnTvInputs.setOnClickListener { openTvInputs() }
-        b.btnHomeCustomize.setOnClickListener { open(CustomizeActivity::class.java) }
+        b.btnHomeCustomize.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.CUSTOMIZE, CustomizeActivity::class.java) }
         b.btnVpnMain.setOnClickListener {
             VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
         }
@@ -407,8 +417,8 @@ class MainActivity : AppCompatActivity() {
                 openDetails(item)
             }
         }
-        b.btnHeroLive.setOnClickListener { open(LiveTvActivity::class.java) }
-        b.btnHeroSeries.setOnClickListener { open(SeriesActivity::class.java) }
+        b.btnHeroLive.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.LIVE, LiveTvActivity::class.java) }
+        b.btnHeroSeries.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.SERIES, SeriesActivity::class.java) }
     }
 
     /** User-picked home background (from Customize), or the theme background. */
@@ -553,7 +563,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openDetails(item: MediaItem) {
-        startActivity(Intent(this, DetailsActivity::class.java).putExtra("item", item))
+        val sec = when (item.type) {
+            ContentType.SERIES -> com.novatv.app.util.ParentalLock.Section.SERIES
+            ContentType.LIVE, ContentType.SPORT -> com.novatv.app.util.ParentalLock.Section.LIVE
+            else -> com.novatv.app.util.ParentalLock.Section.MOVIES
+        }
+        com.novatv.app.util.ParentalLock.require(this, sec) {
+            startActivity(Intent(this, DetailsActivity::class.java).putExtra("item", item))
+        }
     }
 
     private fun showSourceSwitcherDialog() {
