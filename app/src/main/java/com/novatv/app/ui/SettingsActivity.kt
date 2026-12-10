@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,7 +20,6 @@ import com.novatv.app.BuildConfig
 import com.novatv.app.R
 import com.novatv.app.data.AppConfig
 import com.novatv.app.data.FavoritesManager
-import com.novatv.app.data.Playlist
 import com.novatv.app.data.PlaylistRepo
 import com.novatv.app.util.ParentalLock
 import com.novatv.app.data.UiPrefs
@@ -133,13 +131,14 @@ class SettingsActivity : AppCompatActivity() {
                 SettingRow("autonext", "تشغيل الحلقة التالية تلقائياً",
                     if (autoNext) "الانتقال تلقائياً للحلقة التالية عند انتهاء الحالية" else "التوقف عند انتهاء الحلقة",
                     R.drawable.ic_forward_10, if (autoNext) "مفعّل" else "معطّل", autoNext),
-                SettingRow("playlists", "إدارة وتبديل قوائم التشغيل", "عرض القوائم المحفوظة، التبديل بينها أو حذفها",
-                    R.drawable.ic_playlist, "القوائم", false, clickable = false),
+                SettingRow("playlists", "إدارة وتبديل قوائم التشغيل",
+                    "القائمة النشطة: " + (pl?.name ?: "المحتوى المجاني") + " • التبديل أو الحذف",
+                    R.drawable.ic_playlist, "القوائم", true),
                 SettingRow("addpl", "إضافة قائمة تشغيل جديدة", "Xtream Codes، رابط M3U، كود التفعيل السريع",
                     R.drawable.ic_customize, "جديد +", true, isNew = pl == null),
                 SettingRow("sync", "تحديث القنوات والاشتراك", "مزامنة مع السيرفر وسحب أحدث القنوات والأفلام والمسلسلات",
                     R.drawable.ic_refresh, "مزامنة", true),
-                SettingRow("subinfo", "تفاصيل الاشتراك الحالي", pl?.let { "${it.name} • ${if (it.isXtream) "Xtream Codes API" else "M3U"}" } ?: "لا توجد قائمة مضافة حالياً",
+                SettingRow("subinfo", "تفاصيل الاشتراك الحالي", pl?.let { "${it.name} • ${if (it.isXtream) "Xtream Codes API" else "M3U"}" } ?: "القائمة النشطة: المحتوى المجاني",
                     R.drawable.ic_nav_info, if (pl != null) "نشط" else "—", pl != null),
                 SettingRow("update", "التحقق من تحديث التطبيق", "الإصدار المثبّت: v${BuildConfig.VERSION_NAME} • يدعم أندرويد 7.0+",
                     R.drawable.ic_refresh, "v${BuildConfig.VERSION_NAME}", true),
@@ -148,7 +147,7 @@ class SettingsActivity : AppCompatActivity() {
                 SettingRow("cache", "تنظيف الذاكرة المؤقتة (الكاش)", "تحرير مساحة التخزين وتحسين سرعة التطبيق وأدائه",
                     R.drawable.ic_nav_trash, "تنظيف", true),
                 SettingRow("support", "الدعم الفني المباشر (واتساب)", "تواصل مباشر مع فريق الدعم الفني",
-                    R.drawable.ic_nav_info, "دعم 24/7", true, clickable = false),
+                    R.drawable.ic_nav_info, "دعم 24/7", true),
                 SettingRow("customize", "تخصيص الشاشة الرئيسية", "الخلفية، الإضاءة، وإظهار أو إخفاء أقسام الرئيسية",
                     R.drawable.ic_customize, "فتح", true),
                 SettingRow("vpn", "اتصال VPN السريع", "تجاوز الحجب واختيار الخادم",
@@ -164,14 +163,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun choose(title: String, options: List<String>, current: Int, onPick: (Int) -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setSingleChoiceItems(options.toTypedArray(), current) { dlg, which ->
-                dlg.dismiss()
-                if (which != current) onPick(which)
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
+        AjDialog.choose(this, title, options, current, R.drawable.ic_settings, onPick)
     }
 
     private fun onRowClicked(row: SettingRow) {
@@ -199,17 +191,15 @@ class SettingsActivity : AppCompatActivity() {
                 if (UiPrefs.familyMode(this)) 1 else 0) { UiPrefs.setFamilyMode(this, it == 1); refreshRows() }
             "autonext" -> choose(row.title, listOf("مفعّل — الانتقال تلقائياً للحلقة التالية", "معطّل — التوقف عند انتهاء الحلقة"),
                 if (UiPrefs.autoNext(this)) 0 else 1) { UiPrefs.setAutoNext(this, it == 0); refreshRows() }
-            "addpl" -> ParentalLock.require(this, ParentalLock.Section.PLAYLISTS) { showAddPlaylist() }
+            "addpl" -> ParentalLock.require(this, ParentalLock.Section.PLAYLISTS) { PlaylistUi.add(this, lifecycleScope) { refreshRows() } }
+            "playlists" -> ParentalLock.require(this, ParentalLock.Section.PLAYLISTS) { PlaylistUi.manager(this, lifecycleScope) { refreshRows() } }
+            "support" -> { /* WhatsApp link will be added later */ }
             "sync" -> refreshContent()
-            "subinfo" -> showSubscription()
-            "update" -> AlertDialog.Builder(this)
-                .setTitle("التحقق من تحديث التطبيق")
-                .setMessage("الإصدار المثبّت: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\nالحد الأدنى المدعوم: Android 7.0+\n\nأنت تستخدم آخر إصدار متاح على هذا الجهاز.")
-                .setPositiveButton("حسناً", null)
-                .show()
-            "about" -> AlertDialog.Builder(this)
-                .setTitle("الجود+ ALJOUD+")
-                .setMessage(
+            "subinfo" -> PlaylistUi.subscription(this)
+            "update" -> AjDialog.message(this, "التحقق من تحديث التطبيق",
+                "الإصدار المثبّت: v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\nالحد الأدنى المدعوم: Android 7.0+\n\nأنت تستخدم آخر إصدار متاح على هذا الجهاز.",
+                icon = R.drawable.ic_refresh)
+            "about" -> AjDialog.message(this, "الجود+ ALJOUD+",
                     "مشغّل الوسائط الذكي لأجهزة التلفزيون والشاشات\n" +
                         "الإصدار: v${BuildConfig.VERSION_NAME}\n\n" +
                         "• محرك تشغيل سريع وبدء لحظي للقنوات والأفلام\n" +
@@ -217,24 +207,14 @@ class SettingsActivity : AppCompatActivity() {
                         "• تنقّل متكامل وسلس بريموت التلفزيون\n" +
                         "• يدعم الروابط المباشرة، Xtream Codes و M3U\n\n" +
                         "جميع الحقوق محفوظة © 2026"
-                )
-                .setPositiveButton("إغلاق", null)
-                .show()
-            "cache" -> AlertDialog.Builder(this)
-                .setTitle(row.title)
-                .setMessage("حذف الصور والقوائم المخزّنة؟ (المفضلة والإعدادات ما بتنحذف)")
-                .setPositiveButton("تنظيف") { _, _ -> clearCaches() }
-                .setNegativeButton("إلغاء", null)
-                .show()
+                , "إغلاق", icon = R.drawable.ic_nav_info)
+            "cache" -> AjDialog.confirm(this, row.title, "حذف الصور والقوائم المخزّنة؟ (المفضلة والإعدادات ما بتنحذف)",
+                "تنظيف", { clearCaches() }, R.drawable.ic_nav_trash)
             "favorites" -> if (FavoritesManager.getAll(this).isEmpty()) {
                 Toast.makeText(this, "لا توجد عناصر في المفضلة", Toast.LENGTH_SHORT).show()
             } else {
-                AlertDialog.Builder(this)
-                    .setTitle("مسح المفضلة")
-                    .setMessage("هل تريد حذف كل العناصر من المفضلة؟")
-                    .setPositiveButton("مسح") { _, _ -> FavoritesManager.clear(this); refreshRows() }
-                    .setNegativeButton("إلغاء", null)
-                    .show()
+                AjDialog.confirm(this, "مسح المفضلة", "هل تريد حذف كل العناصر من المفضلة؟", "مسح",
+                    { FavoritesManager.clear(this); refreshRows() }, R.drawable.ic_nav_heart)
             }
             "customize" -> ParentalLock.require(this, ParentalLock.Section.CUSTOMIZE) {
                 startActivity(Intent(this, CustomizeActivity::class.java))
@@ -254,113 +234,6 @@ class SettingsActivity : AppCompatActivity() {
                 if (ParentalLock.hasPin(this)) ParentalLock.askPin(this, "الحماية الأبوية", go) else go()
             }
         }
-    }
-
-    // ---------- Playlists ----------
-
-    private fun field(hint: String, password: Boolean = false) = android.widget.EditText(this).apply {
-        this.hint = hint
-        inputType = if (password) android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
-            else android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
-        isSingleLine = true
-    }
-
-    private fun form(vararg views: android.view.View) = android.widget.LinearLayout(this).apply {
-        orientation = android.widget.LinearLayout.VERTICAL
-        val pad = (20 * resources.displayMetrics.density).toInt()
-        setPadding(pad, pad / 2, pad, 0)
-        views.forEach { addView(it) }
-    }
-
-    private fun showAddPlaylist() {
-        AlertDialog.Builder(this)
-            .setTitle("إضافة قائمة تشغيل جديدة")
-            .setItems(arrayOf("Xtream Codes API", "رابط M3U", "كود التفعيل السريع")) { _, which ->
-                when (which) {
-                    0 -> addXtream()
-                    1 -> addM3u()
-                    else -> Toast.makeText(this, "كود التفعيل السريع: قريباً", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
-    }
-
-    private fun addXtream() {
-        val name = field("اسم القائمة (مثال: الجود A1)")
-        val server = field("عنوان الخادم (مثال: http://example.com:8080)")
-        val user = field("اسم المستخدم")
-        val pass = field("كلمة المرور", password = true)
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("Xtream Codes API")
-            .setView(form(name, server, user, pass))
-            .setPositiveButton("تسجيل الدخول", null)
-            .setNegativeButton("إلغاء", null)
-            .create()
-        dlg.setOnShowListener {
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { btn ->
-                if (server.text.isBlank() || user.text.isBlank() || pass.text.isBlank()) {
-                    Toast.makeText(this, "عبّي الخادم واسم المستخدم وكلمة المرور", Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
-                btn.isEnabled = false
-                Toast.makeText(this, "جاري التحقق من الاشتراك...", Toast.LENGTH_SHORT).show()
-                lifecycleScope.launch {
-                    PlaylistRepo.loginXtream(name.text.toString(), server.text.toString(), user.text.toString(), pass.text.toString())
-                        .onSuccess { savePlaylist(it); dlg.dismiss() }
-                        .onFailure { btn.isEnabled = true; Toast.makeText(this@SettingsActivity, "فشل: ${it.message}", Toast.LENGTH_LONG).show() }
-                }
-            }
-        }
-        dlg.show()
-    }
-
-    private fun addM3u() {
-        val name = field("اسم القائمة")
-        val url = field("رابط M3U (يبدأ بـ http)")
-        val dlg = AlertDialog.Builder(this)
-            .setTitle("رابط M3U")
-            .setView(form(name, url))
-            .setPositiveButton("إضافة", null)
-            .setNegativeButton("إلغاء", null)
-            .create()
-        dlg.setOnShowListener {
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { btn ->
-                btn.isEnabled = false
-                Toast.makeText(this, "جاري فحص الرابط...", Toast.LENGTH_SHORT).show()
-                lifecycleScope.launch {
-                    PlaylistRepo.checkM3u(name.text.toString(), url.text.toString())
-                        .onSuccess { savePlaylist(it); dlg.dismiss() }
-                        .onFailure { btn.isEnabled = true; Toast.makeText(this@SettingsActivity, "فشل: ${it.message}", Toast.LENGTH_LONG).show() }
-                }
-            }
-        }
-        dlg.show()
-    }
-
-    private fun savePlaylist(p: Playlist) {
-        PlaylistRepo.save(this, p)
-        LiveTvProvider.clearCache()
-        Toast.makeText(this, "تمت إضافة القائمة \"${p.name}\" — قنواتها بتطلع بالبث المباشر", Toast.LENGTH_LONG).show()
-        refreshRows()
-    }
-
-    private fun showSubscription() {
-        val p = PlaylistRepo.active(this)
-        if (p == null) {
-            Toast.makeText(this, "لا توجد قائمة مضافة — أضف قائمة من \"إضافة قائمة تشغيل جديدة\"", Toast.LENGTH_LONG).show()
-            return
-        }
-        val expiry = if (p.expiry > 0) java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US).format(java.util.Date(p.expiry * 1000)) else "Unlimited"
-        val msg = buildString {
-            append("اسم القائمة: ${p.name}\n")
-            append("نوع الاشتراك: ${if (p.isXtream) "Xtream Codes API" else "رابط M3U"}\n")
-            if (p.isXtream) append("اسم المستخدم: ${p.username}\n")
-            append("عنوان الخادم (DNS): •••••••••••• (محمي)\n")
-            append("تاريخ الانتهاء: $expiry\n")
-            append("حالة الاتصال: ${if (p.status.equals("Active", true)) "نشط ومتصل" else p.status}")
-        }
-        AlertDialog.Builder(this).setTitle("تفاصيل الاشتراك الحالي").setMessage(msg).setPositiveButton("إغلاق", null).show()
     }
 
     private fun refreshContent() {

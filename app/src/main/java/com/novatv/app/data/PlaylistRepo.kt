@@ -28,23 +28,68 @@ object PlaylistRepo {
 
     @Volatile private var cache: List<LiveCategory>? = null
 
-    fun active(ctx: Context): Playlist? {
-        val raw = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString("active", null) ?: return null
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    private fun toJson(p: Playlist) = JSONObject()
+        .put("type", p.type).put("name", p.name).put("server", p.server).put("username", p.username)
+        .put("password", p.password).put("url", p.url).put("expiry", p.expiry).put("status", p.status)
+
+    private fun fromJson(o: JSONObject) = Playlist(
+        o.optString("type"), o.optString("name"), o.optString("server"), o.optString("username"),
+        o.optString("password"), o.optString("url"), o.optLong("expiry"), o.optString("status")
+    )
+
+    /** All saved playlists (the free content is not in this list; it is index -1). */
+    fun all(ctx: Context): List<Playlist> {
+        val pr = prefs(ctx)
+        // one-time move from the single-playlist version
+        pr.getString("active", null)?.let { old ->
+            runCatching { saveAll(ctx, listOf(fromJson(JSONObject(old)))) }
+            pr.edit().remove("active").putInt("activeIdx", 0).apply()
+        }
+        val raw = pr.getString("list", "[]") ?: "[]"
         return runCatching {
-            val o = JSONObject(raw)
-            Playlist(
-                o.optString("type"), o.optString("name"), o.optString("server"), o.optString("username"),
-                o.optString("password"), o.optString("url"), o.optLong("expiry"), o.optString("status")
-            )
-        }.getOrNull()
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { fromJson(arr.getJSONObject(it)) }
+        }.getOrDefault(emptyList())
     }
 
-    fun save(ctx: Context, p: Playlist) {
-        val o = JSONObject()
-            .put("type", p.type).put("name", p.name).put("server", p.server).put("username", p.username)
-            .put("password", p.password).put("url", p.url).put("expiry", p.expiry).put("status", p.status)
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString("active", o.toString()).apply()
+    private fun saveAll(ctx: Context, list: List<Playlist>) {
+        val arr = JSONArray(); list.forEach { arr.put(toJson(it)) }
+        prefs(ctx).edit().putString("list", arr.toString()).apply()
+    }
+
+    /** -1 = free content (Shoffree, ArabSeed...), otherwise the index in [all]. */
+    fun activeIndex(ctx: Context): Int {
+        val idx = prefs(ctx).getInt("activeIdx", -1)
+        return if (idx in all(ctx).indices) idx else -1
+    }
+
+    fun active(ctx: Context): Playlist? = all(ctx).getOrNull(activeIndex(ctx))
+
+    fun setActive(ctx: Context, idx: Int) {
+        prefs(ctx).edit().putInt("activeIdx", idx).apply()
         cache = null
+    }
+
+    /** Adds a playlist and makes it the active one. */
+    fun save(ctx: Context, p: Playlist) {
+        val list = all(ctx) + p
+        saveAll(ctx, list)
+        setActive(ctx, list.size - 1)
+    }
+
+    fun remove(ctx: Context, idx: Int) {
+        val list = all(ctx).toMutableList()
+        if (idx !in list.indices) return
+        val active = activeIndex(ctx)
+        list.removeAt(idx)
+        saveAll(ctx, list)
+        setActive(ctx, when {
+            active == idx -> -1
+            active > idx -> active - 1
+            else -> active
+        })
     }
 
     fun clearCache() { cache = null }
@@ -57,7 +102,7 @@ object PlaylistRepo {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-    private fun api(p: Playlist, action: String? = null) =
+    fun api(p: Playlist, action: String? = null) =
         "${p.server}/player_api.php?username=${enc(p.username)}&password=${enc(p.password)}" +
             (action?.let { "&action=$it" } ?: "")
 

@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 
 /**
  * Saves the last crash so it can be shown on the next launch.
@@ -33,15 +32,14 @@ object CrashReporter {
         val prefs = activity.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val trace = prefs.getString(KEY, null) ?: return
         prefs.edit().remove(KEY).apply()
-        AlertDialog.Builder(activity)
-            .setTitle("التطبيق توقف آخر مرة")
-            .setMessage("صوّر هالرسالة وابعتها عشان نصلّح المشكلة:\n\n$trace")
-            .setPositiveButton("نسخ") { _, _ ->
-                val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("crash", trace))
-                Toast.makeText(activity, "تم النسخ", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("إغلاق", null)
-            .show()
+        com.novatv.app.ui.AjDialog.message(
+            activity, "التطبيق توقف آخر مرة",
+            "صوّر هالرسالة وابعتها عشان نصلّح المشكلة:\n\n$trace",
+            primary = "نسخ", secondary = "إغلاق", icon = com.novatv.app.R.drawable.ic_nav_info
+        ) {
+            val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("crash", trace))
+            Toast.makeText(activity, "تم النسخ", Toast.LENGTH_SHORT).show()
+        }
     }
 }

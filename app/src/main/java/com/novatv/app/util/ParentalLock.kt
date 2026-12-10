@@ -7,7 +7,6 @@ import android.text.InputType
 import android.view.Gravity
 import android.widget.EditText
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import java.security.MessageDigest
 
 /**
@@ -53,59 +52,45 @@ object ParentalLock {
 
     /** Asks for the current PIN (used for any protected action). */
     fun askPin(activity: Activity, title: String, onOk: () -> Unit) {
-        val input = pinField(activity)
-        val dlg = AlertDialog.Builder(activity)
-            .setTitle(title)
-            .setMessage("أدخل الرمز السري (4 أرقام)")
-            .setView(input)
-            .setPositiveButton("فتح", null)
-            .setNegativeButton("إلغاء", null)
-            .create()
-        dlg.setOnShowListener {
-            input.requestFocus()
-            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                if (check(activity, input.text.toString())) { dlg.dismiss(); onOk() }
-                else { input.setText(""); Toast.makeText(activity, "الرمز السري غير صحيح", Toast.LENGTH_SHORT).show() }
+        val input = pinField(activity, "أدخل الرمز السري (4 أرقام)")
+        com.novatv.app.ui.AjDialog.form(activity, title, listOf(input), "فتح", com.novatv.app.R.drawable.ic_lock) { h ->
+            if (check(activity, input.text.toString())) { h.dismiss(); onOk() }
+            else { input.setText(""); Toast.makeText(activity, "الرمز السري غير صحيح", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    /** New PIN: typed twice in the same window to avoid typos. */
+    fun askNewPin(activity: Activity, onDone: () -> Unit) {
+        val first = pinField(activity, "الرمز الجديد (4 أرقام)")
+        val second = pinField(activity, "أعد كتابة الرمز للتأكيد")
+        com.novatv.app.ui.AjDialog.form(activity, "تعيين الرمز السري (PIN)", listOf(first, second), "حفظ", com.novatv.app.R.drawable.ic_lock) { h ->
+            val pin = first.text.toString()
+            when {
+                pin.length != 4 -> Toast.makeText(activity, "الرمز لازم يكون 4 أرقام", Toast.LENGTH_SHORT).show()
+                second.text.toString() != pin -> Toast.makeText(activity, "الرمزان غير متطابقين", Toast.LENGTH_SHORT).show()
+                else -> {
+                    setPin(activity, pin)
+                    Toast.makeText(activity, "تم حفظ الرمز السري", Toast.LENGTH_SHORT).show()
+                    h.dismiss()
+                    onDone()
+                }
             }
         }
-        dlg.show()
     }
 
-    /** New PIN: entered twice to avoid typos. */
-    fun askNewPin(activity: Activity, onDone: () -> Unit) {
-        val first = pinField(activity)
-        AlertDialog.Builder(activity)
-            .setTitle("تعيين الرمز السري (PIN)")
-            .setMessage("اكتب رمزاً من 4 أرقام")
-            .setView(first)
-            .setPositiveButton("التالي") { _, _ ->
-                val pin = first.text.toString()
-                if (pin.length != 4) { Toast.makeText(activity, "الرمز لازم يكون 4 أرقام", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                val second = pinField(activity)
-                AlertDialog.Builder(activity)
-                    .setTitle("تأكيد الرمز السري")
-                    .setMessage("أعد كتابة الرمز")
-                    .setView(second)
-                    .setPositiveButton("حفظ") { _, _ ->
-                        if (second.text.toString() == pin) {
-                            setPin(activity, pin)
-                            Toast.makeText(activity, "تم حفظ الرمز السري", Toast.LENGTH_SHORT).show()
-                            onDone()
-                        } else Toast.makeText(activity, "الرمزان غير متطابقين", Toast.LENGTH_SHORT).show()
-                    }
-                    .setNegativeButton("إلغاء", null)
-                    .show()
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
-    }
-
-    private fun pinField(ctx: Context) = EditText(ctx).apply {
+    private fun pinField(ctx: Context, hintText: String) = EditText(ctx).apply {
         inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         filters = arrayOf(InputFilter.LengthFilter(4))
         gravity = Gravity.CENTER
-        textSize = 22f
-        letterSpacing = 0.5f
-        hint = "••••"
+        textSize = 20f
+        hint = hintText
+        setTextColor(0xFFFFFFFF.toInt())
+        setHintTextColor(0xFF8892B0.toInt())
+        setBackgroundResource(com.novatv.app.R.drawable.bg_aj_pill)
+        val pad = (14 * ctx.resources.displayMetrics.density).toInt()
+        setPadding(pad, pad, pad, pad)
+        layoutParams = android.widget.LinearLayout.LayoutParams(
+            android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = pad / 2 }
     }
 }

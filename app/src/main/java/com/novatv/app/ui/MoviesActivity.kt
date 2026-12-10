@@ -134,10 +134,8 @@ class MoviesActivity : AppCompatActivity() {
         val rows = buildList {
             add(Triple("all", "الكل (جميع المصادر)", allItems.size))
             add(Triple("fav", "المفضلة", favs.size))
-            Repo.providerNames().forEach { pName ->
-                val cnt = grouped[pName]?.size ?: 0
-                if (cnt > 0) add(Triple(pName, pName, cnt))
-            }
+            // sources (free content) or the subscription's own categories
+            grouped.forEach { (key, list) -> if (list.isNotEmpty()) add(Triple(key, key, list.size)) }
         }.filter { filter.isBlank() || it.second.lowercase().contains(filter.trim().lowercase()) }
 
         val inflater = LayoutInflater.from(this)

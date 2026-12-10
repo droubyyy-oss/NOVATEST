@@ -44,6 +44,16 @@ object LiveTvProvider {
             cachedCategories?.let { return@withContext familyFiltered(it) }
         }
 
+        // A subscription playlist is active: show only its channels (the free channels are hidden)
+        val ctx = com.novatv.app.NovaApp.instance
+        if (com.novatv.app.data.PlaylistRepo.active(ctx) != null) {
+            val pc = runCatching { com.novatv.app.data.PlaylistRepo.liveCategories(ctx) }.getOrDefault(emptyList())
+            val all = pc.flatMap { it.channels }.distinctBy { it.streamUrl }
+            val result = if (all.isEmpty()) emptyList() else listOf(LiveCategory("all", "كل القنوات", all)) + pc
+            cachedCategories = result
+            return@withContext familyFiltered(result)
+        }
+
         val playlists = listOf(
             "قنوات عربية" to "https://iptv-org.github.io/iptv/languages/ara.m3u",
             "أخبار" to "https://iptv-org.github.io/iptv/categories/news.m3u",
@@ -67,12 +77,6 @@ object LiveTvProvider {
         allChannels.addAll(builtInChannels)
 
         val cats = mutableListOf<LiveCategory>()
-        // The user's own subscription (Xtream / M3U) comes first
-        val playlistCats = runCatching {
-            com.novatv.app.data.PlaylistRepo.liveCategories(com.novatv.app.NovaApp.instance)
-        }.getOrDefault(emptyList())
-        cats.addAll(playlistCats)
-        playlistCats.forEach { allChannels.addAll(it.channels) }
         cats.add(LiveCategory("ifilmtv", "قنوات iFilmTV والمميزة", builtInChannels))
 
         fetched.forEach { (catName, list) ->

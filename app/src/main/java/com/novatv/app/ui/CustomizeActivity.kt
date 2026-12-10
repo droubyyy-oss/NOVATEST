@@ -15,7 +15,6 @@ import android.provider.Settings
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -144,17 +143,16 @@ class CustomizeActivity : AppCompatActivity() {
             "theme" -> {
                 val themes = ThemeManager.AppTheme.values()
                 val cur = themes.indexOf(ThemeManager.current(this))
-                AlertDialog.Builder(this).setTitle("ألوان التطبيق")
-                    .setSingleChoiceItems(themes.map { it.label }.toTypedArray(), cur) { d, w ->
-                        d.dismiss(); if (w != cur) { ThemeManager.set(this, themes[w]); recreate() }
-                    }.setNegativeButton("إلغاء", null).show()
+                AjDialog.choose(this, "ألوان التطبيق", themes.map { it.label }, cur, R.drawable.ic_whats_new_sparkle) { w ->
+                    ThemeManager.set(this, themes[w]); recreate()
+                }
             }
             "bg" -> if (UiPrefs.hasCustomBg(this)) {
-                AlertDialog.Builder(this).setTitle("الخلفية المخصّصة")
-                    .setItems(arrayOf("اختيار صورة أخرى", "إزالة الخلفية والرجوع للطبيعي")) { _, w ->
-                        if (w == 0) pickImage.launch("image/*")
-                        else { UiPrefs.setHasCustomBg(this, false); UiPrefs.customBgFile(this).delete(); refresh() }
-                    }.show()
+                AjDialog.menu(this, "الخلفية المخصّصة", listOf("اختيار صورة أخرى", "إزالة الخلفية والرجوع للطبيعي"),
+                    R.drawable.ic_nav_sources) { w ->
+                    if (w == 0) pickImage.launch("image/*")
+                    else { UiPrefs.setHasCustomBg(this, false); UiPrefs.customBgFile(this).delete(); refresh() }
+                }
             } else pickImage.launch("image/*")
             "dynlight" -> { UiPrefs.setDynamicLight(this, !UiPrefs.dynamicLight(this)); refresh() }
             "motion" -> { UiPrefs.setReduceMotion(this, !UiPrefs.reduceMotion(this)); refresh() }
@@ -166,7 +164,7 @@ class CustomizeActivity : AppCompatActivity() {
             "vpnbtn" -> { UiPrefs.setShowVpnButton(this, !UiPrefs.showVpnButton(this)); refresh() }
             "imgcache" -> clearImageCache()
             "apps" -> open(Settings.ACTION_APPLICATION_SETTINGS)
-            "devinfo" -> AlertDialog.Builder(this).setTitle("حالة الجهاز").setMessage(deviceReport()).setPositiveButton("إغلاق", null).show()
+            "devinfo" -> AjDialog.message(this, "حالة الجهاز", deviceReport(), "إغلاق", icon = R.drawable.ic_nav_info)
             "wifi" -> open(Settings.ACTION_WIFI_SETTINGS)
             "bt" -> open(Settings.ACTION_BLUETOOTH_SETTINGS)
             "inputs" -> {

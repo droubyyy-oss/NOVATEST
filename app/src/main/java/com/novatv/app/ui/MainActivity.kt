@@ -12,7 +12,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
@@ -214,16 +213,15 @@ class MainActivity : AppCompatActivity() {
         b.navSeries.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.SERIES, SeriesActivity::class.java) }
         b.navSearch.setOnClickListener { open(SearchActivity::class.java) }
         b.navSettings.setOnClickListener { openLocked(com.novatv.app.util.ParentalLock.Section.SETTINGS, SettingsActivity::class.java) }
-        // "Change playlist": placeholder for now, wired up later
-        b.navChangeList.setOnClickListener { com.novatv.app.util.ParentalLock.require(this, com.novatv.app.util.ParentalLock.Section.PLAYLISTS) { } }
+        // "Change playlist": switch between the free content and the user's subscriptions
+        b.navChangeList.setOnClickListener {
+            com.novatv.app.util.ParentalLock.require(this, com.novatv.app.util.ParentalLock.Section.PLAYLISTS) {
+                PlaylistUi.manager(this, lifecycleScope) { applyHomePrefs(); loadHome(forceRefresh = true) }
+            }
+        }
         b.navRefresh.setOnClickListener { loadHome(forceRefresh = true) }
         b.navExit.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("خروج")
-                .setMessage("هل تريد إغلاق التطبيق؟")
-                .setPositiveButton("نعم") { _, _ -> finishAffinity() }
-                .setNegativeButton("إلغاء", null)
-                .show()
+            AjDialog.confirm(this, "خروج", "هل تريد إغلاق التطبيق؟", "خروج", { finishAffinity() }, R.drawable.ic_pill_exit)
         }
     }
 
@@ -255,17 +253,15 @@ class MainActivity : AppCompatActivity() {
             VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
         }
         b.btnHomeWhatsNew.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("ما الجديد في الجود+")
-                .setMessage(
-                    "• واجهة جديدة بالكامل بهوية الجود+\n" +
-                        "• قائمة جانبية سريعة وصفوف محتوى في الرئيسية\n" +
-                        "• المشغّل يجرب رابطاً آخر تلقائياً إذا فشل الأول\n" +
-                        "• VPN مدمج و DNS آمن\n" +
-                        "• المصادر المفعّلة: " + Repo.providerNames().joinToString("، ")
-                )
-                .setPositiveButton("حسناً", null)
-                .show()
+            AjDialog.message(
+                this, "ما الجديد في الجود+",
+                "• واجهة جديدة بالكامل بهوية الجود+ و 3 تصاميم\n" +
+                    "• إضافة اشتراكك (Xtream Codes أو M3U) والتبديل بين القوائم\n" +
+                    "• المشغّل يجرب رابطاً آخر تلقائياً إذا فشل الأول\n" +
+                    "• حماية أبوية بقفل الأقسام برمز سري\n" +
+                    "• VPN مدمج و DNS آمن",
+                icon = R.drawable.ic_whats_new_sparkle
+            )
         }
     }
 
@@ -284,15 +280,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun showThemeDialog() {
         val themes = ThemeManager.AppTheme.values()
-        val current = themes.indexOf(ThemeManager.current(this))
-        AlertDialog.Builder(this)
-            .setTitle("مظهر التطبيق")
-            .setSingleChoiceItems(themes.map { it.label }.toTypedArray(), current) { dlg, which ->
-                dlg.dismiss()
-                if (which != current) { ThemeManager.set(this, themes[which]); recreate() }
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
+        AjDialog.choose(this, "مظهر التطبيق", themes.map { it.label }, themes.indexOf(ThemeManager.current(this)),
+            R.drawable.ic_whats_new_sparkle) { ThemeManager.set(this, themes[it]); recreate() }
     }
 
     private fun showWeatherPill(show: Boolean) {
@@ -364,39 +353,31 @@ class MainActivity : AppCompatActivity() {
         d.rateBar.setOnRatingBarChangeListener { _, rating, _ ->
             d.tvRateValue.text = "${ReviewsAdapter.formatRating(rating)} / 5"
         }
-        val dialog = AlertDialog.Builder(this)
-            .setView(d.root)
-            .setPositiveButton("إرسال التقييم", null)
-            .setNegativeButton("إلغاء", null)
-            .create()
-        dialog.setOnShowListener {
-            d.rateBar.requestFocus()
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val name = d.etRateName.text.toString().trim()
-                val comment = d.etRateComment.text.toString().trim()
-                val rating = d.rateBar.rating
-                val problem = ReviewsRepo.validate(name, rating, comment)
-                if (problem != null) {
-                    Toast.makeText(this, problem, Toast.LENGTH_SHORT).show()
-                    return@setOnClickListener
-                }
-                it.isEnabled = false
-                lifecycleScope.launch {
-                    val ok = runCatching {
-                        ReviewsRepo.add(this@MainActivity, Review(name, rating, comment, System.currentTimeMillis()))
-                    }.isSuccess
-                    if (ok) {
-                        Toast.makeText(this@MainActivity, "شكراً! تم إرسال تقييمك", Toast.LENGTH_SHORT).show()
-                        dialog.dismiss()
-                        loadReviews()
-                    } else {
-                        it.isEnabled = true
-                        Toast.makeText(this@MainActivity, "تعذر إرسال التقييم — تأكد من الإنترنت", Toast.LENGTH_LONG).show()
-                    }
+        AjDialog.form(this, "قيّم الجود+", listOf(d.root), "إرسال التقييم", R.drawable.ic_star_rating) { h ->
+            val name = d.etRateName.text.toString().trim()
+            val comment = d.etRateComment.text.toString().trim()
+            val rating = d.rateBar.rating
+            val problem = ReviewsRepo.validate(name, rating, comment)
+            if (problem != null) {
+                Toast.makeText(this, problem, Toast.LENGTH_SHORT).show()
+                return@form
+            }
+            h.primary.isEnabled = false
+            lifecycleScope.launch {
+                val ok = runCatching {
+                    ReviewsRepo.add(this@MainActivity, Review(name, rating, comment, System.currentTimeMillis()))
+                }.isSuccess
+                if (ok) {
+                    Toast.makeText(this@MainActivity, "شكراً! تم إرسال تقييمك", Toast.LENGTH_SHORT).show()
+                    h.dismiss()
+                    loadReviews()
+                } else {
+                    h.primary.isEnabled = true
+                    Toast.makeText(this@MainActivity, "تعذر إرسال التقييم — تأكد من الإنترنت", Toast.LENGTH_LONG).show()
                 }
             }
         }
-        dialog.show()
+        d.rateBar.requestFocus()
     }
 
     private fun updateClock() {
@@ -573,24 +554,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showSourceSwitcherDialog() {
-        val sources = Repo.providerNames()
-        AlertDialog.Builder(this)
-            .setTitle("تصفح حسب المصدر")
-            .setItems(sources.toTypedArray()) { _, which ->
-                val chosen = sources[which]
-                val options = arrayOf("عرض الأفلام من $chosen", "عرض المسلسلات من $chosen")
-                AlertDialog.Builder(this)
-                    .setTitle(chosen)
-                    .setItems(options) { _, mode ->
-                        val cls = if (mode == 0) MoviesActivity::class.java else SeriesActivity::class.java
-                        startActivity(Intent(this, cls).putExtra("filterSource", chosen))
-                    }
-                    .show()
-            }
-            .setNegativeButton("إلغاء", null)
-            .show()
-    }
 
     // ---------- VPN ----------
 

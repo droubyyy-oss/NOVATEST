@@ -3,7 +3,6 @@ package com.novatv.app.ui
 import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import com.novatv.app.R
@@ -43,12 +42,8 @@ class ParentalActivity : AppCompatActivity() {
                 Toast.makeText(this, "لا يوجد رمز سري حالياً", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            AlertDialog.Builder(this)
-                .setTitle("إلغاء الرمز وفتح الكل")
-                .setMessage("سيتم حذف الرمز السري وفتح جميع الأقسام. متأكد؟")
-                .setPositiveButton("نعم") { _, _ -> ParentalLock.clear(this); refresh() }
-                .setNegativeButton("إلغاء", null)
-                .show()
+            AjDialog.confirm(this, "إلغاء الرمز وفتح الكل", "سيتم حذف الرمز السري وفتح جميع الأقسام. متأكد؟", "نعم",
+                { ParentalLock.clear(this); refresh() }, R.drawable.ic_lock_open)
         }
         adapter = SettingsAdapter(emptyList()) { row -> toggle(row.id) }
         b.rvLocks.layoutManager = GridLayoutManager(this, if (resources.configuration.screenWidthDp >= 900) 2 else 1)

@@ -11,7 +11,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 object Repo {
-    val providers: List<ContentProvider> = listOf(
+    /** Free content (the official sites). Shown only when no subscription playlist is active. */
+    private val freeProviders: List<ContentProvider> = listOf(
         ShoffreeProvider(),
         ArabSeedProvider(),
         Cima4UProvider(),
@@ -22,12 +23,31 @@ object Repo {
         AkwamProvider()
     )
 
+    @Volatile private var xtream: XtreamProvider? = null
+    @Volatile private var xtreamKey = ""
+
+    /** The content sources in use: the active Xtream subscription, or the free sites. */
+    val providers: List<ContentProvider>
+        get() {
+            val pl = com.novatv.app.data.PlaylistRepo.active(com.novatv.app.NovaApp.instance)
+                ?: return freeProviders
+            if (!pl.isXtream) return emptyList() // M3U playlists carry live channels only
+            val key = pl.server + "|" + pl.username + "|" + pl.name
+            if (xtream == null || xtreamKey != key) { xtream = XtreamProvider(pl); xtreamKey = key; cachedSections = null }
+            return listOf(xtream!!)
+        }
+
+    /** True when a subscription playlist (not the free content) is active. */
+    val usingPlaylist: Boolean
+        get() = com.novatv.app.data.PlaylistRepo.active(com.novatv.app.NovaApp.instance) != null
+
     @Volatile private var cachedSections: List<HomeSection>? = null
 
     fun providerNames(): List<String> = providers.map { it.name }
 
     fun clearCache() {
         cachedSections = null
+        xtream = null
     }
 
     suspend fun homeSections(forceRefresh: Boolean = false): List<HomeSection> = withContext(Dispatchers.IO) {
@@ -59,7 +79,7 @@ object Repo {
         for (sec in sections) {
             for (item in sec.items) {
                 if (item.type == ContentType.MOVIE || item.type == ContentType.KIDS) {
-                    grouped.getOrPut(item.source) { mutableListOf() }.add(item)
+                    grouped.getOrPut(if (usingPlaylist) item.category else item.source) { mutableListOf() }.add(item)
                 }
             }
         }
@@ -72,7 +92,7 @@ object Repo {
         for (sec in sections) {
             for (item in sec.items) {
                 if (item.type == ContentType.SERIES) {
-                    grouped.getOrPut(item.source) { mutableListOf() }.add(item)
+                    grouped.getOrPut(if (usingPlaylist) item.category else item.source) { mutableListOf() }.add(item)
                 }
             }
         }
