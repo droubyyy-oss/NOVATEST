@@ -3,7 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="horizontal"
-    android:background="@drawable/bg_home_dashboard"
+    android:background="?attr/ajBackground"
     android:fitsSystemWindows="true"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -75,7 +75,7 @@
                     android:layout_width="13dp"
                     android:layout_height="13dp"
                     android:src="@drawable/ic_search_glass"
-                    app:tint="#FF7C3AED">
+                    app:tint="?attr/ajAccent2">
                 </ImageView>
                 <EditText
                     android:textSize="11sp"
@@ -205,7 +205,7 @@
                         android:layout_width="13dp"
                         android:layout_height="13dp"
                         android:src="@drawable/ic_search_glass"
-                        app:tint="#FF7C3AED">
+                        app:tint="?attr/ajAccent2">
                     </ImageView>
                     <EditText
                         android:textSize="11sp"
@@ -290,7 +290,7 @@
                     android:visibility="gone"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:indeterminateTint="#FF8B5CF6">
+                    android:indeterminateTint="?attr/ajAccent2">
                 </ProgressBar>
             </FrameLayout>
         </LinearLayout>

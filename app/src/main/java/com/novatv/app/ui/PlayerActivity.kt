@@ -75,6 +75,11 @@ class PlayerActivity : AppCompatActivity() {
         if (sources.isEmpty()) return
         val exo = ExoPlayer.Builder(this).build()
         binding.playerView.player = exo
+        binding.playerView.resizeMode = when (com.novatv.app.data.UiPrefs.playerResize(this)) {
+            1 -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+            2 -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            else -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+        }
         exo.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 when (playbackState) {

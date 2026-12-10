@@ -142,7 +142,7 @@
             <TextView
                 android:textSize="11.50sp"
                 android:textStyle="bold"
-                android:textColor="#FFA855F7"
+                android:textColor="?attr/ajAccent2"
                 android:id="@+id/btnChangeServer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

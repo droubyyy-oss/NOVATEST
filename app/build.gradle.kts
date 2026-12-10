@@ -7,13 +7,21 @@ plugins {
 val verName = providers.gradleProperty("APP_VERSION_NAME").orNull ?: "1.1"
 val verCode = (providers.gradleProperty("APP_VERSION_CODE").orNull ?: "2").toInt()
 
+// Firebase (for shared user reviews): read project id + API key from app/google-services.json if present.
+// Without the file the app still builds and keeps reviews on the device only.
+val firebaseJson = file("google-services.json")
+val firebaseProjectId: String = if (firebaseJson.exists())
+    Regex("\"project_id\"\\s*:\\s*\"([^\"]+)\"").find(firebaseJson.readText())?.groupValues?.get(1).orEmpty() else ""
+val firebaseApiKey: String = if (firebaseJson.exists())
+    Regex("\"current_key\"\\s*:\\s*\"([^\"]+)\"").find(firebaseJson.readText())?.groupValues?.get(1).orEmpty() else ""
+
 android {
     namespace = "com.novatv.app"
     compileSdk = 34
 
     defaultConfig {
         applicationId = "com.novatv.app"
-        minSdk = 21
+        minSdk = 24
         targetSdk = 34
         versionCode = verCode
         versionName = verName
@@ -21,6 +29,9 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$firebaseProjectId\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"$firebaseApiKey\"")
     }
 
     // Fixed key so every APK built on GitHub can install over the previous one.

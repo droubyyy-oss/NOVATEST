@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/meme"
+        android:text="قيّم الجود+"
+        android:textColor="@color/white"
+        android:textSize="20sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:fontFamily="@font/meme"
+        android:text="رأيك بيظهر لكل المستخدمين بأسفل الصفحة الرئيسية"
+        android:textColor="@color/aj_text_muted"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:gravity="center"
+        android:layoutDirection="ltr"
+        android:orientation="horizontal">
+
+        <RatingBar
+            android:id="@+id/rateBar"
+            style="?android:attr/ratingBarStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:focusable="true"
+            android:isIndicator="false"
+            android:numStars="5"
+            android:progressBackgroundTint="#FF3A4060"
+            android:progressTint="#FFFACC15"
+            android:rating="0"
+            android:secondaryProgressTint="#FFFACC15"
+            android:stepSize="0.5" />
+
+        <TextView
+            android:id="@+id/tvRateValue"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:fontFamily="@font/meme"
+            android:text="0 / 5"
+            android:textColor="#FFFACC15"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/meme"
+        android:gravity="center"
+        android:text="بالريموت: يمين/يسار لتغيير النجوم (نص نجمة كل مرة)"
+        android:textColor="@color/aj_text_muted"
+        android:textSize="10.5sp" />
+
+    <EditText
+        android:id="@+id/etRateName"
+        android:layout_width="match_parent"
+        android:layout_height="46dp"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/bg_aj_pill"
+        android:fontFamily="@font/meme"
+        android:hint="اسمك"
+        android:importantForAutofill="no"
+        android:inputType="textPersonName"
+        android:maxLength="30"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:textColor="@color/white"
+        android:textColorHint="@color/aj_text_muted"
+        android:textSize="14sp" />
+
+    <EditText
+        android:id="@+id/etRateComment"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_aj_pill"
+        android:fontFamily="@font/meme"
+        android:gravity="top|start"
+        android:hint="اكتب تعليقك (اختياري)"
+        android:importantForAutofill="no"
+        android:inputType="textMultiLine|textCapSentences"
+        android:maxLength="300"
+        android:minLines="3"
+        android:padding="14dp"
+        android:textColor="@color/white"
+        android:textColorHint="@color/aj_text_muted"
+        android:textSize="13sp" />
+</LinearLayout>

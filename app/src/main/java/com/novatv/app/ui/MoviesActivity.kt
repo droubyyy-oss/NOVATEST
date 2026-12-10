@@ -30,6 +30,7 @@ class MoviesActivity : AppCompatActivity() {
     private var sortAlpha = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         b = ActivityMoviesBinding.inflate(layoutInflater)
         setContentView(b.root)

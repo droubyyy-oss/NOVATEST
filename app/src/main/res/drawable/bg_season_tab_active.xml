@@ -6,6 +6,6 @@
         android:radius="2dp">
     </corners>
     <solid
-        android:color="#FF8B5CF6">
+        android:color="?attr/ajAccent2">
     </solid>
 </shape>

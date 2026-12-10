@@ -3,10 +3,10 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
     <solid
-        android:color="#FF38BDF8">
+        android:color="?attr/ajAccent1">
     </solid>
     <stroke
         android:width="1.50dp"
-        android:color="#FF7DD3FC">
+        android:color="?attr/ajAccentSoft">
     </stroke>
 </shape>

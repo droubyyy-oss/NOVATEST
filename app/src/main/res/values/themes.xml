@@ -1,30 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- ===== Theme 1: ALJOUD (default) - cyan / violet from the logo ===== -->
     <style name="Theme.NovaTV" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimary">?attr/ajAccent2</item>
         <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/accent</item>
-        <item name="android:colorBackground">@color/bg_dark</item>
-        <item name="android:windowBackground">@color/bg_dark</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="colorSecondary">?attr/ajAccent1</item>
+        <item name="android:colorBackground">?attr/ajBgColor</item>
+        <item name="android:windowBackground">?attr/ajBgColor</item>
+        <item name="android:statusBarColor">?attr/ajBgColor</item>
+        <item name="android:navigationBarColor">?attr/ajBgColor</item>
         <item name="android:textColor">@color/white</item>
         <item name="android:fontFamily">@font/meme</item>
         <item name="fontFamily">@font/meme</item>
         <item name="android:windowFullscreen">true</item>
+
+        <item name="ajAccent1">#FF22D3EE</item>
+        <item name="ajAccent2">#FFA855F7</item>
+        <item name="ajAccentSoft">#FFC4B5FD</item>
+        <item name="ajBorder">#FF242E5C</item>
+        <item name="ajFocusFill">#FF1A2350</item>
+        <item name="ajPanel">#C00E1534</item>
+        <item name="ajPanel2">#C0090D24</item>
+        <item name="ajDialog">#F20A0F24</item>
+        <item name="ajBgColor">#FF060A1A</item>
+        <item name="ajBackground">@drawable/bg_home_dashboard</item>
+        <item name="ajBackgroundImage">@drawable/app_bg</item>
     </style>
 
-    <style name="Theme.NovaTV.Splash" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowBackground">@color/bg_dark</item>
-        <item name="android:statusBarColor">@color/bg_dark</item>
-        <item name="android:navigationBarColor">@color/bg_dark</item>
-        <item name="android:windowFullscreen">true</item>
+    <!-- ===== Theme 2: Classic red - red / black ===== -->
+    <style name="Theme.NovaTV.Red">
+        <item name="ajAccent1">#FFF43F5E</item>
+        <item name="ajAccent2">#FFDC2626</item>
+        <item name="ajAccentSoft">#FFFDA4AF</item>
+        <item name="ajBorder">#FF3D1A20</item>
+        <item name="ajFocusFill">#FF2A1015</item>
+        <item name="ajPanel">#C0180C10</item>
+        <item name="ajPanel2">#C00C0608</item>
+        <item name="ajDialog">#F2140A0C</item>
+        <item name="ajBgColor">#FF0A0607</item>
+        <item name="ajBackground">@drawable/bg_home_dashboard_red</item>
+        <item name="ajBackgroundImage">@drawable/app_bg_red</item>
     </style>
+
+    <!-- ===== Theme 3: Emerald - green / teal ===== -->
+    <style name="Theme.NovaTV.Emerald">
+        <item name="ajAccent1">#FF34D399</item>
+        <item name="ajAccent2">#FF14B8A6</item>
+        <item name="ajAccentSoft">#FFA7F3D0</item>
+        <item name="ajBorder">#FF1C3A36</item>
+        <item name="ajFocusFill">#FF0F2A27</item>
+        <item name="ajPanel">#C00A1A18</item>
+        <item name="ajPanel2">#C0061210</item>
+        <item name="ajDialog">#F2081412</item>
+        <item name="ajBgColor">#FF04100E</item>
+        <item name="ajBackground">@drawable/bg_home_dashboard_emerald</item>
+        <item name="ajBackgroundImage">@drawable/app_bg_emerald</item>
+    </style>
+
+    <style name="Theme.NovaTV.Splash" parent="Theme.NovaTV" />
 
     <style name="Theme.NovaTV.Tv" parent="Theme.NovaTV" />
 
-    <style name="Theme.NovaTV.Player" parent="Theme.Material3.Dark.NoActionBar">
-        <item name="android:windowFullscreen">true</item>
+    <!-- Player keeps a black window; it still carries the palette attributes -->
+    <style name="Theme.NovaTV.Player" parent="Theme.NovaTV">
         <item name="android:windowBackground">@color/black</item>
         <item name="android:statusBarColor">@color/black</item>
         <item name="android:navigationBarColor">@color/black</item>

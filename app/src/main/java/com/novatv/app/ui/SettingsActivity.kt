@@ -16,6 +16,9 @@ import com.novatv.app.BuildConfig
 import com.novatv.app.R
 import com.novatv.app.data.AppConfig
 import com.novatv.app.data.FavoritesManager
+import com.novatv.app.data.ReviewsRepo
+import com.novatv.app.data.UiPrefs
+import com.novatv.app.util.ThemeManager
 import com.novatv.app.data.source.Http
 import com.novatv.app.data.source.LiveTvProvider
 import com.novatv.app.data.source.Repo
@@ -41,6 +44,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -69,8 +73,23 @@ class SettingsActivity : AppCompatActivity() {
         val doh = AppConfig.isDohEnabled(this)
         val vpnOn = VpnManager.state.value.status == VpnStatus.CONNECTED
         val favCount = FavoritesManager.getAll(this).size
+        val theme = ThemeManager.current(this)
+        val clock24 = UiPrefs.use24h(this)
+        val weather = UiPrefs.showWeather(this)
+        val reviews = UiPrefs.showReviews(this)
         adapter.submit(
             listOf(
+                SettingRow("theme", "مظهر التطبيق", "اختر بين 3 تصاميم: الجود، الأحمر الكلاسيكي، الزمردي",
+                    R.drawable.ic_whats_new_sparkle, theme.label, true, isNew = true),
+                SettingRow("resize", "أبعاد الشاشة في المشغّل", "طريقة عرض الفيديو: ملاءمة أو ملء أو تكبير",
+                    R.drawable.ic_fullscreen, UiPrefs.resizeLabels[UiPrefs.playerResize(this)].substringAfter("(").removeSuffix(")"), true),
+                SettingRow("clock", "تنسيق الساعة", if (clock24) "نظام 24 ساعة" else "نظام 12 ساعة (ص / م)",
+                    R.drawable.ic_settings, if (clock24) "24H" else "12H", true),
+                SettingRow("weather", "الطقس في الشريط العلوي", "درجة الحرارة حسب موقع جهازك",
+                    R.drawable.ic_weather_sun, if (weather) "ظاهر" else "مخفي", weather),
+                SettingRow("reviews", "شريط تقييمات المستخدمين",
+                    if (ReviewsRepo.isShared) "يظهر بأسفل الرئيسية ومشترك بين كل المستخدمين" else "يظهر بأسفل الرئيسية (محلي على هذا الجهاز حالياً)",
+                    R.drawable.ic_star_rating, if (reviews) "ظاهر" else "مخفي", reviews),
                 SettingRow("vpn", "اتصال VPN السريع", "تجاوز الحجب واختيار الخادم",
                     R.drawable.ic_vpn_shield, if (vpnOn) "متصل" else "غير متصل", vpnOn),
                 SettingRow("doh", "DNS آمن (DoH)", "تشفير طلبات DNS عبر Cloudflare لتجاوز حجب المواقع",
@@ -91,6 +110,30 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun onRowClicked(row: SettingRow) {
         when (row.id) {
+            "theme" -> {
+                val themes = ThemeManager.AppTheme.values()
+                val current = themes.indexOf(ThemeManager.current(this))
+                AlertDialog.Builder(this)
+                    .setTitle("مظهر التطبيق")
+                    .setSingleChoiceItems(themes.map { it.label }.toTypedArray(), current) { dlg, which ->
+                        dlg.dismiss()
+                        if (which != current) {
+                            ThemeManager.set(this, themes[which])
+                            recreate()
+                        }
+                    }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
+            }
+            "resize" -> AlertDialog.Builder(this)
+                .setTitle("أبعاد الشاشة في المشغّل")
+                .setSingleChoiceItems(UiPrefs.resizeLabels.toTypedArray(), UiPrefs.playerResize(this)) { dlg, which ->
+                    UiPrefs.setPlayerResize(this, which); dlg.dismiss(); refreshRows()
+                }
+                .show()
+            "clock" -> { UiPrefs.setUse24h(this, !UiPrefs.use24h(this)); refreshRows() }
+            "weather" -> { UiPrefs.setShowWeather(this, !UiPrefs.showWeather(this)); refreshRows() }
+            "reviews" -> { UiPrefs.setShowReviews(this, !UiPrefs.showReviews(this)); refreshRows() }
             "vpn" -> VpnQuickConnectDialog(this, vpnPermissionLauncher).show()
             "doh" -> {
                 val enabled = !AppConfig.isDohEnabled(this)

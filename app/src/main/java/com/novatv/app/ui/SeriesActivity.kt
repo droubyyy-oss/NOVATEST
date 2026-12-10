@@ -30,6 +30,7 @@ class SeriesActivity : AppCompatActivity() {
     private var sortAlpha = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         b = ActivitySeriesBinding.inflate(layoutInflater)
         setContentView(b.root)

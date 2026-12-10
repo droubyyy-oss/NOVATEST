@@ -19,6 +19,7 @@ class DetailsActivity : AppCompatActivity() {
     private var item: MediaItem? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityMovieDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)

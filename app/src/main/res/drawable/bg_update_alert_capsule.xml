@@ -6,12 +6,12 @@
         android:radius="16dp">
     </corners>
     <gradient
-        android:startColor="#FF7C3AED"
+        android:startColor="?attr/ajAccent2"
         android:endColor="#FF990000"
         android:angle="45.0">
     </gradient>
     <stroke
         android:width="1.50dp"
-        android:color="#FFC4B5FD">
+        android:color="?attr/ajAccentSoft">
     </stroke>
 </shape>

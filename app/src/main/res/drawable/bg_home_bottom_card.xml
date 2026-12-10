@@ -10,7 +10,7 @@
             </solid>
             <stroke
                 android:width="3dp"
-                android:color="#FFA855F7">
+                android:color="?attr/ajAccent2">
             </stroke>
             <corners
                 android:radius="13dp">
@@ -26,7 +26,7 @@
             </solid>
             <stroke
                 android:width="3dp"
-                android:color="#FFA855F7">
+                android:color="?attr/ajAccent2">
             </stroke>
             <corners
                 android:radius="13dp">

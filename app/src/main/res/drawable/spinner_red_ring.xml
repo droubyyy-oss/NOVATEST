@@ -12,7 +12,7 @@
         android:thickness="2.80dp">
         <gradient
             android:startColor="#0038BDF8"
-            android:endColor="#FF38BDF8"
+            android:endColor="?attr/ajAccent1"
             android:angle="0.0"
             android:type="sweep"
             android:centerColor="#6638BDF8">

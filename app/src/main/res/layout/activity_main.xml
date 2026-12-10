@@ -6,7 +6,7 @@
     android:id="@+id/homeRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_home_dashboard"
+    android:background="?attr/ajBackground"
     android:layoutDirection="rtl"
     android:orientation="horizontal"
     android:padding="12dp">
@@ -14,7 +14,7 @@
     <!-- Sidebar -->
     <LinearLayout
         android:id="@+id/sidebar"
-        android:layout_width="196dp"
+        android:layout_width="184dp"
         android:layout_height="match_parent"
         android:background="@drawable/bg_aj_sidebar"
         android:orientation="vertical"
@@ -23,8 +23,8 @@
         <ImageView
             android:id="@+id/imgHomeLogo"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginBottom="10dp"
+            android:layout_height="52dp"
+            android:layout_marginBottom="8dp"
             android:adjustViewBounds="true"
             android:contentDescription="ALJOUD Plus Logo"
             android:scaleType="fitCenter"
@@ -33,27 +33,27 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginBottom="8dp"
             android:background="@drawable/bg_aj_divider" />
 
-        <ScrollView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+            android:orientation="vertical">
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:maxHeight="50dp"
+                    android:layout_marginBottom="3dp">
 
                     <TextView
                         android:id="@+id/navLive"
                         style="@style/AjNavItem"
+                        android:layout_height="match_parent"
+                        android:layout_marginBottom="0dp"
                         android:nextFocusLeft="@id/btnHeroPlay"
                         android:text="البث المباشر"
                         app:drawableStartCompat="@drawable/ic_nav_live" />
@@ -95,8 +95,8 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginTop="6dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginTop="3dp"
+                    android:layout_marginBottom="6dp"
                     android:background="@drawable/bg_aj_divider" />
 
                 <TextView
@@ -107,11 +107,16 @@
 
                 <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:maxHeight="50dp"
+                    android:layout_marginBottom="3dp">
 
                     <TextView
                         android:id="@+id/navRefresh"
                         style="@style/AjNavItem"
+                        android:layout_height="match_parent"
+                        android:layout_marginBottom="0dp"
                         android:text="تحديث"
                         app:drawableStartCompat="@drawable/ic_refresh" />
 
@@ -137,8 +142,7 @@
                     style="@style/AjNavItem"
                     android:text="خروج"
                     app:drawableStartCompat="@drawable/ic_pill_exit" />
-            </LinearLayout>
-        </ScrollView>
+        </LinearLayout>
     </LinearLayout>
 
     <!-- Main content -->
@@ -149,7 +153,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- Top status bar -->
+        <!-- Top status bar (compact) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -158,59 +162,60 @@
 
             <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:layout_height="32dp"
+                android:background="@drawable/bg_aj_pill"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp">
 
                 <TextView
-                    android:id="@+id/tvGreeting"
+                    android:id="@+id/tvClockTime"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/meme"
-                    android:text="أهلاً بك في الجود+"
+                    android:text="00:00"
                     android:textColor="@color/white"
-                    android:textSize="18sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvClockDate"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:fontFamily="@font/meme"
-                    android:text="—"
+                    android:text=""
                     android:textColor="@color/aj_text_muted"
-                    android:textSize="11sp" />
+                    android:textSize="10.5sp" />
             </LinearLayout>
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
             <TextView
-                android:id="@+id/tvClockTime"
+                android:id="@+id/tvWeather"
                 style="@style/AjTopPill"
                 android:focusable="false"
-                android:text="00:00"
-                android:textSize="14sp" />
+                android:text="--°"
+                app:drawableStartCompat="@drawable/ic_weather_sun"
+                app:drawableTint="#FFFACC15" />
 
             <LinearLayout
                 android:id="@+id/btnVpnMain"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_aj_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="14dp">
+                android:paddingStart="10dp"
+                android:paddingEnd="11dp">
 
                 <View
                     android:id="@+id/dotVpnStatusMain"
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_marginEnd="6dp"
                     android:background="@drawable/bg_vpn_status_dot" />
 
                 <TextView
@@ -220,16 +225,28 @@
                     android:fontFamily="@font/meme"
                     android:text="VPN: Off"
                     android:textColor="@color/white"
-                    android:textSize="12sp"
+                    android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
             <TextView
-                android:id="@+id/tvSourcesBadge"
+                android:id="@+id/tvExpiry"
                 style="@style/AjTopPill"
                 android:focusable="false"
-                android:text="8 مصادر"
-                app:drawableStartCompat="@drawable/ic_nav_dns" />
+                android:text="Expiry: Unlimited"
+                android:textColor="?attr/ajAccentSoft" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/btnHomeRate"
+                style="@style/AjTopPill"
+                android:text="قيّم"
+                app:drawableStartCompat="@drawable/ic_star_rating"
+                app:drawableTint="#FFFACC15" />
 
             <TextView
                 android:id="@+id/btnHomeWhatsNew"
@@ -242,7 +259,7 @@
             android:id="@+id/homeScroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="10dp"
             android:layout_weight="1"
             android:fillViewport="true"
             android:scrollbars="none">
@@ -256,7 +273,7 @@
                 <FrameLayout
                     android:id="@+id/heroCard"
                     android:layout_width="match_parent"
-                    android:layout_height="230dp"
+                    android:layout_height="210dp"
                     android:background="@drawable/bg_aj_panel"
                     android:clipToOutline="true">
 
@@ -363,6 +380,56 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical" />
+
+                <!-- User reviews -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="4dp"
+                    android:paddingTop="22dp"
+                    android:paddingEnd="4dp"
+                    android:paddingBottom="8dp">
+
+                    <TextView
+                        android:id="@+id/tvReviewsTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/meme"
+                        android:text="تقييمات المستخدمين"
+                        android:textColor="@color/white"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/btnAddReview"
+                        style="@style/AjTopPill"
+                        android:text="أضف تقييمك"
+                        app:drawableStartCompat="@drawable/ic_star_rating"
+                        app:drawableTint="#FFFACC15" />
+                </LinearLayout>
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvReviews"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clipToPadding="false"
+                    android:nestedScrollingEnabled="false" />
+
+                <TextView
+                    android:id="@+id/tvReviewsEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_aj_panel"
+                    android:fontFamily="@font/meme"
+                    android:gravity="center"
+                    android:padding="18dp"
+                    android:text="لا توجد تقييمات بعد — كن أول من يقيّم الجود+"
+                    android:textColor="@color/aj_text_muted"
+                    android:textSize="12.5sp" />
 
                 <TextView
                     android:id="@+id/tvHomeEmpty"

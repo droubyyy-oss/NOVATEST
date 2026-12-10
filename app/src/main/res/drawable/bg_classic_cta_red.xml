@@ -6,8 +6,8 @@
         <shape
             android:shape="rectangle">
             <gradient
-                android:startColor="#FF22D3EE"
-                android:endColor="#FF7C3AED"
+                android:startColor="?attr/ajAccent1"
+                android:endColor="?attr/ajAccent2"
                 android:angle="0.0">
             </gradient>
             <corners
@@ -15,7 +15,7 @@
             </corners>
             <stroke
                 android:width="2dp"
-                android:color="#FFC4B5FD">
+                android:color="?attr/ajAccentSoft">
             </stroke>
         </shape>
     </item>
@@ -23,8 +23,8 @@
         <shape
             android:shape="rectangle">
             <gradient
-                android:startColor="#FF7C3AED"
-                android:endColor="#FF5B21B6"
+                android:startColor="?attr/ajAccent2"
+                android:endColor="?attr/ajAccent2"
                 android:angle="0.0">
             </gradient>
             <corners

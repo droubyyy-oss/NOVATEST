@@ -3,8 +3,8 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <gradient
-        android:startColor="#FF7C3AED"
-        android:endColor="#FF3B82F6"
+        android:startColor="?attr/ajAccent2"
+        android:endColor="?attr/ajAccent2"
         android:angle="0.0">
     </gradient>
     <corners
@@ -12,6 +12,6 @@
     </corners>
     <stroke
         android:width="1dp"
-        android:color="#FFC4B5FD">
+        android:color="?attr/ajAccentSoft">
     </stroke>
 </shape>

@@ -16,7 +16,7 @@
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
         android:layout_height="176dp"
-        app:cardBackgroundColor="#FF0E1430"
+        app:cardBackgroundColor="?attr/ajFocusFill"
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp">
 

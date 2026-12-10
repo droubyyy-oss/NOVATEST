@@ -319,6 +319,6 @@
         android:visibility="gone"
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:indeterminateTint="#FF7C3AED">
+        android:indeterminateTint="?attr/ajAccent2">
     </ProgressBar>
 </FrameLayout>

@@ -44,6 +44,7 @@ class LiveTvActivity : AppCompatActivity() {
     private lateinit var chAdapter: ChannelAdapter
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         b = ActivityLiveTvBinding.inflate(layoutInflater)
         setContentView(b.root)

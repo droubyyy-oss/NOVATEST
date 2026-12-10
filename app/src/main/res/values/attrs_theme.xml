@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colors every ALJOUD+ theme must define -->
+    <attr name="ajAccent1" format="color" />
+    <attr name="ajAccent2" format="color" />
+    <attr name="ajAccentSoft" format="color" />
+    <attr name="ajBorder" format="color" />
+    <attr name="ajFocusFill" format="color" />
+    <attr name="ajPanel" format="color" />
+    <attr name="ajPanel2" format="color" />
+    <attr name="ajDialog" format="color" />
+    <attr name="ajBgColor" format="color" />
+    <attr name="ajBackground" format="reference" />
+    <attr name="ajBackgroundImage" format="reference" />
+</resources>

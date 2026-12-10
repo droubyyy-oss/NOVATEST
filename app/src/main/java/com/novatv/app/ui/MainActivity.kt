@@ -26,6 +26,15 @@ import com.novatv.app.R
 import com.novatv.app.data.ContentType
 import com.novatv.app.data.HomeSection
 import com.novatv.app.data.MediaItem
+import com.novatv.app.data.Review
+import com.novatv.app.data.ReviewsRepo
+import com.novatv.app.data.UiPrefs
+import com.novatv.app.data.WeatherRepo
+import com.novatv.app.databinding.DialogRateBinding
+import com.novatv.app.ui.adapters.ReviewsAdapter
+import com.novatv.app.util.ThemeManager
+import android.Manifest
+import android.content.pm.PackageManager
 import com.novatv.app.data.source.LiveTvProvider
 import com.novatv.app.data.source.Repo
 import com.novatv.app.databinding.ActivityMainBinding
@@ -44,6 +53,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var b: ActivityMainBinding
     private var featured: MediaItem? = null
     private var loadJob: Job? = null
+    private var appliedTheme: ThemeManager.AppTheme? = null
+    private val reviewsAdapter = ReviewsAdapter(emptyList())
+
+    private val locationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { loadWeather() }
 
     private val clockHandler = Handler(Looper.getMainLooper())
     private val clockRunnable = object : Runnable {
@@ -64,6 +79,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        ThemeManager.apply(this)
+        appliedTheme = ThemeManager.current(this)
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -71,17 +88,25 @@ class MainActivity : AppCompatActivity() {
         setupSidebar()
         setupTopBar()
         setupHero()
+        setupReviews()
         observeVpnState()
         loadHome(forceRefresh = false)
+        askLocationOnceThenLoadWeather()
         b.navLive.requestFocus()
         CrashReporter.showIfCrashed(this)
     }
 
     override fun onResume() {
         super.onResume()
+        if (appliedTheme != ThemeManager.current(this)) { recreate(); return }
         updateClock()
         clockHandler.postDelayed(clockRunnable, 15_000L)
-        b.tvSourcesBadge.text = "${Repo.providers.size} مصادر"
+        b.tvWeather.visibility = if (UiPrefs.showWeather(this)) View.VISIBLE else View.GONE
+        val showReviews = UiPrefs.showReviews(this)
+        listOf(b.tvReviewsTitle.parent as View, b.rvReviews).forEach {
+            it.visibility = if (showReviews) View.VISIBLE else View.GONE
+        }
+        if (!showReviews) b.tvReviewsEmpty.visibility = View.GONE else loadReviews()
     }
 
     override fun onPause() {
@@ -132,10 +157,106 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ---------- Weather ----------
+
+    private fun askLocationOnceThenLoadWeather() {
+        val prefs = getSharedPreferences("aljoud_ui", MODE_PRIVATE)
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted && !prefs.getBoolean("asked_location", false) && UiPrefs.showWeather(this)) {
+            prefs.edit().putBoolean("asked_location", true).apply()
+            locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        } else {
+            loadWeather()
+        }
+    }
+
+    private fun loadWeather() {
+        if (!UiPrefs.showWeather(this)) return
+        lifecycleScope.launch {
+            val w = runCatching { WeatherRepo.current(this@MainActivity) }.getOrNull()
+            if (w != null) {
+                b.tvWeather.setCompoundDrawablesRelative(null, null, null, null)
+                b.tvWeather.text = "${w.emoji} ${w.tempC}°C"
+            }
+        }
+    }
+
+    // ---------- Reviews ----------
+
+    private fun setupReviews() {
+        b.rvReviews.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        b.rvReviews.adapter = reviewsAdapter
+        b.btnHomeRate.setOnClickListener { showRateDialog() }
+        b.btnAddReview.setOnClickListener { showRateDialog() }
+    }
+
+    private fun loadReviews() {
+        lifecycleScope.launch {
+            val list = runCatching { ReviewsRepo.list(this@MainActivity) }.getOrNull()
+            if (list == null) {
+                b.tvReviewsEmpty.text = "تعذر تحميل التقييمات حالياً"
+                b.tvReviewsEmpty.visibility = View.VISIBLE
+                return@launch
+            }
+            reviewsAdapter.submit(list)
+            if (list.isEmpty()) {
+                b.tvReviewsEmpty.text = "لا توجد تقييمات بعد — كن أول من يقيّم الجود+"
+                b.tvReviewsEmpty.visibility = View.VISIBLE
+                b.tvReviewsTitle.text = "تقييمات المستخدمين"
+            } else {
+                b.tvReviewsEmpty.visibility = View.GONE
+                val avg = list.map { it.rating }.average().toFloat()
+                b.tvReviewsTitle.text = "تقييمات المستخدمين  •  ★ ${ReviewsAdapter.formatRating((avg * 10).toInt() / 10f)}  (${list.size})"
+            }
+        }
+    }
+
+    private fun showRateDialog() {
+        val d = DialogRateBinding.inflate(layoutInflater)
+        d.rateBar.setOnRatingBarChangeListener { _, rating, _ ->
+            d.tvRateValue.text = "${ReviewsAdapter.formatRating(rating)} / 5"
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setView(d.root)
+            .setPositiveButton("إرسال التقييم", null)
+            .setNegativeButton("إلغاء", null)
+            .create()
+        dialog.setOnShowListener {
+            d.rateBar.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = d.etRateName.text.toString().trim()
+                val comment = d.etRateComment.text.toString().trim()
+                val rating = d.rateBar.rating
+                val problem = ReviewsRepo.validate(name, rating, comment)
+                if (problem != null) {
+                    Toast.makeText(this, problem, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                it.isEnabled = false
+                lifecycleScope.launch {
+                    val ok = runCatching {
+                        ReviewsRepo.add(this@MainActivity, Review(name, rating, comment, System.currentTimeMillis()))
+                    }.isSuccess
+                    if (ok) {
+                        Toast.makeText(this@MainActivity, "شكراً! تم إرسال تقييمك", Toast.LENGTH_SHORT).show()
+                        dialog.dismiss()
+                        loadReviews()
+                    } else {
+                        it.isEnabled = true
+                        Toast.makeText(this@MainActivity, "تعذر إرسال التقييم — تأكد من الإنترنت", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun updateClock() {
         val now = Date()
-        b.tvClockTime.text = SimpleDateFormat("hh:mm a", Locale.US).format(now)
-        b.tvClockDate.text = SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar")).format(now)
+        val pattern = if (UiPrefs.use24h(this)) "HH:mm" else "hh:mm a"
+        b.tvClockTime.text = SimpleDateFormat(pattern, Locale.US).format(now)
+        b.tvClockDate.text = SimpleDateFormat("EEE d MMM", Locale("ar")).format(now)
     }
 
     // ---------- Featured banner ----------
@@ -225,7 +346,7 @@ class MainActivity : AppCompatActivity() {
             }
             val showAll = TextView(this).apply {
                 text = "عرض الكل"
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.aj_cyan))
+                setTextColor(com.novatv.app.util.ThemeManager.color(this@MainActivity, R.attr.ajAccent1))
                 textSize = 12f
                 typeface = font
                 setPadding(dp(14), dp(6), dp(14), dp(6))

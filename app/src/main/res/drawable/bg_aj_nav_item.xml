@@ -5,13 +5,13 @@
             <item>
                 <shape android:shape="rectangle">
                     <corners android:radius="14dp" />
-                    <gradient android:startColor="#FF22D3EE" android:endColor="#FFA855F7" android:angle="0" />
+                    <gradient android:startColor="?attr/ajAccent1" android:endColor="?attr/ajAccent2" android:angle="0" />
                 </shape>
             </item>
             <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
                 <shape android:shape="rectangle">
                     <corners android:radius="12dp" />
-                    <gradient android:startColor="#FF13204A" android:endColor="#FF231848" android:angle="0" />
+                    <gradient android:startColor="?attr/ajFocusFill" android:endColor="?attr/ajFocusFill" android:angle="0" />
                 </shape>
             </item>
         </layer-list>
@@ -19,7 +19,7 @@
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <corners android:radius="14dp" />
-            <solid android:color="#FF1A2350" />
+            <solid android:color="?attr/ajFocusFill" />
         </shape>
     </item>
     <item>

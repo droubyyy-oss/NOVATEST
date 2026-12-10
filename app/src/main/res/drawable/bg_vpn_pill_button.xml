@@ -6,8 +6,8 @@
         <shape
             android:shape="rectangle">
             <gradient
-                android:startColor="#FFA855F7"
-                android:endColor="#FF5B21B6"
+                android:startColor="?attr/ajAccent2"
+                android:endColor="?attr/ajAccent2"
                 android:angle="0.0">
             </gradient>
             <corners
@@ -24,8 +24,8 @@
         <shape
             android:shape="rectangle">
             <gradient
-                android:startColor="#FF5B21B6"
-                android:endColor="#FF6D28D9"
+                android:startColor="?attr/ajAccent2"
+                android:endColor="?attr/ajAccent2"
                 android:angle="0.0">
             </gradient>
             <corners
@@ -37,8 +37,8 @@
         <shape
             android:shape="rectangle">
             <gradient
-                android:startColor="#FF7C3AED"
-                android:endColor="#FF5B21B6"
+                android:startColor="?attr/ajAccent2"
+                android:endColor="?attr/ajAccent2"
                 android:angle="0.0">
             </gradient>
             <corners

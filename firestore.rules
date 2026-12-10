@@ -1,0 +1,20 @@
+rules_version = '2';
+// ALJOUD+ reviews: anyone can read; anyone can add one well-formed review; nobody can edit or delete.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /reviews/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['name', 'rating', 'comment', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.rating is number
+        && request.resource.data.rating >= 0.5
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 300
+        && request.resource.data.createdAt is int;
+      allow update, delete: if false;
+    }
+  }
+}

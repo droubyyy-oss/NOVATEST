@@ -14,15 +14,17 @@
     <!-- ALJOUD+ sidebar navigation item -->
     <style name="AjNavItem">
         <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">44dp</item>
-        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:maxHeight">50dp</item>
+        <item name="android:layout_marginBottom">3dp</item>
         <item name="android:gravity">center_vertical|start</item>
         <item name="android:paddingStart">14dp</item>
         <item name="android:paddingEnd">12dp</item>
         <item name="android:drawablePadding">12dp</item>
-        <item name="drawableTint">@color/aj_cyan</item>
+        <item name="drawableTint">?attr/ajAccent1</item>
         <item name="android:textColor">@color/white</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFamily">@font/meme</item>
         <item name="android:background">@drawable/bg_aj_nav_item</item>
@@ -33,20 +35,21 @@
 
     <style name="AjTopPill">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">36dp</item>
-        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:layout_height">32dp</item>
+        <item name="android:layout_marginStart">6dp</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingStart">14dp</item>
-        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingStart">11dp</item>
+        <item name="android:paddingEnd">11dp</item>
         <item name="android:drawablePadding">6dp</item>
-        <item name="drawableTint">@color/aj_cyan</item>
+        <item name="drawableTint">?attr/ajAccent1</item>
         <item name="android:textColor">@color/white</item>
-        <item name="android:textSize">12sp</item>
+        <item name="android:textSize">11sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:fontFamily">@font/meme</item>
         <item name="android:background">@drawable/bg_aj_pill</item>
         <item name="android:focusable">true</item>
         <item name="android:clickable">true</item>
+        <item name="android:maxLines">1</item>
     </style>
 
     <style name="AjHeroButton">

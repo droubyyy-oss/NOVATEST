@@ -7,7 +7,7 @@
     </corners>
     <stroke
         android:width="2.50dp"
-        android:color="#FF38BDF8">
+        android:color="?attr/ajAccent1">
     </stroke>
     <solid
         android:color="#2638BDF8">

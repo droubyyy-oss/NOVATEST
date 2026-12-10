@@ -23,6 +23,7 @@ class SearchActivity : AppCompatActivity() {
     private var allResults: List<MediaItem> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityUnifiedSearchBinding.inflate(layoutInflater)
         setContentView(binding.root)

@@ -12,6 +12,7 @@ class SplashActivity : AppCompatActivity() {
     private lateinit var b: ActivitySplashBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         b = ActivitySplashBinding.inflate(layoutInflater)
         setContentView(b.root)

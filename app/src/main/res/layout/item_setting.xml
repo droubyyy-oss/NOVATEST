@@ -26,7 +26,7 @@
             android:layout_height="22dp"
             android:layout_gravity="center"
             android:contentDescription="Icon"
-            app:tint="@color/aj_cyan" />
+            app:tint="?attr/ajAccent1" />
     </FrameLayout>
 
     <LinearLayout

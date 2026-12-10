@@ -12,6 +12,7 @@ import com.novatv.app.ui.adapters.SearchResultAdapter
 class SectionListActivity : AppCompatActivity() {
     private lateinit var binding: ActivityUnifiedSearchBinding
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.novatv.app.util.ThemeManager.apply(this)
         super.onCreate(savedInstanceState)
         binding = ActivityUnifiedSearchBinding.inflate(layoutInflater)
         setContentView(binding.root)
